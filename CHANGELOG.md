@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.4] — 2026-11-29
+
 ## [0.15.3] — 2026-11-29
 
 ### Fixed
@@ -811,7 +813,8 @@ settings across.
   from a browser, with live streaming, permission prompts and a new-session
   flow.
 
-[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.3...HEAD
+[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.4...HEAD
+[0.15.4]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.3...v0.15.4
 [0.15.3]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.0...v0.15.1
