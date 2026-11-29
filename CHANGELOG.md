@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.2] — 2026-11-29
+
 ### Fixed
 
 - **A chat holding a very long line opens again.** A line longer than 4 MB in a transcript (a large
@@ -800,7 +802,8 @@ settings across.
   from a browser, with live streaming, permission prompts and a new-session
   flow.
 
-[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.14.3...v0.15.0
 [0.14.3]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.14.2...v0.14.3
