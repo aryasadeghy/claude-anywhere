@@ -149,12 +149,15 @@
               <svg viewBox="0 0 20 20" width="17" height="17"><path d="M10 2.8l6.2 3.5v7.4L10 17.2l-6.2-3.5V6.3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M3.8 6.3L10 9.8l6.2-3.5M10 9.8v7.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
             </button>
           </div>
+          <!-- Phone only, as the Claude iOS app has them: plan usage as a ring with its number, •••, and the panes. -->
+          <button id="ph-usage" class="ph-only ph-ring hidden" type="button" aria-label="Usage" title="Usage"><svg viewBox="0 0 36 36" width="30" height="30"><circle cx="18" cy="18" r="15" fill="none" stroke-width="2.6" class="ph-ring-track"/><circle cx="18" cy="18" r="15" fill="none" stroke-width="2.6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 18 18)" class="ph-ring-fill"/></svg><span class="ph-ring-n"></span></button>
           <div class="composer-left">
             <button id="session-menu-btn" class="icon-btn hidden" aria-label="Session menu" title="More">
               <svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="4.5" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="15.5" r="1.6" fill="currentColor"/></svg>
             </button>
             <div id="session-menu" class="menu menu-end menu-top hidden"></div>
           </div>
+          <button id="ph-panes" class="ph-only icon-btn hidden" type="button" aria-label="Panes" title="Panes"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="8" y="3.5" width="12.5" height="12.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16v1.5a3 3 0 0 1-3 3H6.5a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3H8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
         </div>
       </header>
 

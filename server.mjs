@@ -1268,9 +1268,14 @@ async function fetchLimits(which = activeAccount()) {
     if (!r.ok) return fail();
     const u = await r.json();
     const pick = (x) => (x && x.utilization != null ? { utilization: x.utilization, resets_at: x.resets_at } : null);
+    // Per-model weekly windows ("Fable only") come in a `limits` array, each scoped to a model by
+    // name, with `percent` and a reset that is sometimes epoch seconds - read the way Claude Code's
+    // own /usage reads them, so the phone's Usage sheet can list them like the Claude app does.
+    const modelScoped = (Array.isArray(u.limits) ? u.limits : []).filter((l) => l?.scope?.model?.display_name && l.percent != null && !(u['seven_day_' + String(l.scope.model.display_name).toLowerCase()]))
+      .map((l) => ({ display_name: l.scope.model.display_name, utilization: l.percent, resets_at: typeof l.resets_at === 'number' ? new Date(l.resets_at * 1000).toISOString() : l.resets_at ?? null }));
     const value = {
       subscription_type: whoAmI(which)?.plan || null,
-      rate_limits: { five_hour: pick(u.five_hour), seven_day: pick(u.seven_day), seven_day_opus: pick(u.seven_day_opus), seven_day_sonnet: pick(u.seven_day_sonnet), model_scoped: [] },
+      rate_limits: { five_hour: pick(u.five_hour), seven_day: pick(u.seven_day), seven_day_opus: pick(u.seven_day_opus), seven_day_sonnet: pick(u.seven_day_sonnet), model_scoped: modelScoped },
       at: Date.now(), which,
     };
     limitsCache.set(which, { at: Date.now(), value });

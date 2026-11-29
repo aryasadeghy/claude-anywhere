@@ -2066,6 +2066,8 @@
   function renderSessionMenu(m) {
     m.innerHTML = '';
     const s = state.sessions.find((x) => x.id === state.current) || {};
+    // The phone has no row under the box: the model is picked from here (permission mode from +).
+    if (window.matchMedia('(max-width: 860px)').matches) m.appendChild(item('Model', $('#model-label').textContent, false, () => { m.classList.add('hidden'); setTimeout(() => $('#model-btn').click()); }));
     m.appendChild(item('Rename', '', false, async () => { m.classList.add('hidden'); const t = prompt('Session name', s.title || ''); if (t && t.trim()) { try { await api(`/sessions/${state.current}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); $('#chat-title').textContent = t.trim(); loadSessions(); } catch (e) { alert(e.message); } } }, { hint: 'R' }));
     m.appendChild(item('Fork', '', false, async () => { m.classList.add('hidden'); try { const r = await api(`/sessions/${state.current}/fork`, { method: 'POST', body: JSON.stringify({}) }); await loadSessions(); location.hash = '#/s/' + r.sessionId; } catch (e) { alert(e.message); } }, { hint: 'F' }));
     m.appendChild(item('Changes', '', false, () => { m.classList.add('hidden'); openChanges(); }));
@@ -2572,6 +2574,7 @@
     if (L) { row('5-hour limit', L.five_hour); row('Weekly · all models', L.seven_day); if (L.seven_day_opus) row('Weekly · Opus', L.seven_day_opus); if (L.seven_day_sonnet) row('Weekly · Sonnet', L.seven_day_sonnet); for (const m of L.model_scoped || []) row('Weekly · ' + m.display_name, m); }
     if (!L) list.appendChild(el('div', 'muted small', 'Limits appear after the first turn from this app.'));
     paintLimitBanner();
+    paintPhoneUsage();
   }
   // "Approaching weekly usage limit · Resets Fri, Sep 18, 8:00 PM" above the composer, like Desktop.
   function paintLimitBanner() {
@@ -2744,6 +2747,7 @@
   function paintGroupSummary(g) {
     // A notice with no tool call beside it is a line of its own, as in Desktop: nothing to open.
     const lone = g._names.length === 1 && g._names[0] === TASK_STEP;
+    g.dataset.kind = TOOL_KIND[g._names[0]] || (/^mcp__claude-in-chrome__/.test(g._names[0]) ? 'fetch' : 'tool'); // the phone's icon for the line
     g.classList.toggle('lone-task', lone);
     if (lone) { g.querySelector('summary').textContent = g._inputs[0].line; return; }
     if (g._fromCli) return;
@@ -3491,7 +3495,8 @@
   function statusStart() {
     if (!status.el) {
       status.el = el('div', 'status-line');
-      status.el.innerHTML = '<span class="spark spin">✱</span><span class="shimmer"></span><span class="status-meta"></span>';
+      status.el.innerHTML = '<span class="status-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="spark spin">✱</span><span class="shimmer"></span><span class="status-meta"></span><button class="status-tasks hidden" type="button"></button>';
+      status.el.querySelector('.status-tasks').addEventListener('click', () => openTasks());
     }
     thread.appendChild(status.el);
     status.startedAt = status.startedAt || Date.now(); status.tokens = 0; status.tool = null; status.waiting = false; status.summary = ''; status.summaryGroup = null;
@@ -3512,6 +3517,9 @@
     const tok = status.tokens >= 1000 ? (status.tokens / 1000).toFixed(1) + 'k' : String(status.tokens);
     // A page that comes back to a long turn counts from the turn's real start: "2h 14m", not 8040s.
     status.el.querySelector('.status-meta').textContent = fmtDur(secs * 1000) + (status.tokens ? ` · ↓ ${tok} tokens` : '') + (status.tool && status.toolSince ? ` · ${Math.round((Date.now() - status.toolSince) / 1000)}s in tool` : '');
+    // The phone's "· 1 running task": the tasks the turn has going, a tap from their pane.
+    const running = visibleTasks().filter((t) => t.status === 'running').length, st = status.el.querySelector('.status-tasks');
+    st.classList.toggle('hidden', !running); st.textContent = running ? '· ' + plural(running, 'running task', 'running tasks') : '';
     if (!status.el.isConnected) thread.appendChild(status.el); else if (thread.lastElementChild !== status.el) thread.appendChild(status.el);
   }
   function statusStop() {
@@ -3533,7 +3541,8 @@
     // the answer goes to the voice; toggling the same button again is Stop.
     if ('speechSynthesis' in window) {
       const speak = el('button'); speak.type = 'button'; speak.title = 'Read aloud';
-      speak.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15"><path d="M3 8v4h3l4 3V5L6 8z" fill="currentColor"/><path d="M13.5 7a4 4 0 0 1 0 6M15.7 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      speak.innerHTML = '<svg class="ic-speaker" viewBox="0 0 20 20" width="15" height="15"><path d="M3 8v4h3l4 3V5L6 8z" fill="currentColor"/><path d="M13.5 7a4 4 0 0 1 0 6M15.7 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="ic-play" viewBox="0 0 20 20" width="15" height="15"><path d="M6 4.2v11.6a.6.6 0 0 0 .9.5l9-5.8a.6.6 0 0 0 0-1L6.9 3.7a.6.6 0 0 0-.9.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+      speak.classList.add('speak');
       speak.addEventListener('click', () => {
         if (speak.classList.contains('speaking')) { speechSynthesis.cancel(); speak.classList.remove('speaking'); speak.title = 'Read aloud'; return; }
         for (const b of thread.querySelectorAll('.msg-actions .speaking')) b.classList.remove('speaking');
@@ -7468,8 +7477,24 @@
       const r = rec; rec = null; r?.stop();
       btn.classList.remove('recording'); btn.title = 'Dictation'; btn.setAttribute('aria-label', 'Dictation');
     }
+    // Hold to talk, as the Claude app does it: pressing and holding records, letting go puts the
+    // words in the box. A tap stays what it was - start, and tap again to stop. The click that
+    // ends a hold is swallowed, or it would read as that second tap and cancel nothing.
+    let holdTimer = null, held = false, swallow = false;
+    btn.addEventListener('pointerdown', (e) => {
+      if (rec || e.button) return;
+      clearTimeout(holdTimer); held = false;
+      holdTimer = setTimeout(() => { held = true; start(); btn.classList.add('holding'); }, 350);
+    });
+    const release = () => { clearTimeout(holdTimer); if (!held) return; held = false; swallow = true; btn.classList.remove('holding'); stop(); setTimeout(() => { swallow = false; }, 400); };
+    btn.addEventListener('pointerup', release); btn.addEventListener('pointercancel', release); btn.addEventListener('pointerleave', release);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is the hold, not the system's menu
     btn.addEventListener('click', () => {
+      if (swallow) { swallow = false; return; }
       if (rec) return stop(); // "Cancel dictation": the same button starts and stops it
+      start();
+    });
+    function start() {
       base = input.value; rec = new Recognition();
       rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
       rec.onresult = (e) => {
@@ -7483,7 +7508,7 @@
       rec.onend = () => { if (rec) stop(); }; // silence, or the browser ending it on its own
       try { rec.start(); btn.classList.add('recording'); btn.title = 'Cancel dictation'; btn.setAttribute('aria-label', 'Cancel dictation'); }
       catch { stop(); }
-    });
+    }
   })();
 
   // ---------- number keys 1-9 pick an option on an open question card ----------
@@ -8340,6 +8365,296 @@
     catch (e) { alert(e.message); }
     await loadPorts(); paintRail();
   }
+
+  // ---------- phone chat: the session screen as the Claude iOS app draws one ----------
+  // Below 860 px the chat is the iOS app's Claude Code view: a glass bar floating over the thread,
+  // a step per line that opens a sheet, a pill composer with + and hold-to-talk, and the Usage and
+  // Add context sheets. Everything that needs a bigger surface on the phone goes through one
+  // bottom sheet, below. Desktop widths never reach any of this: the CSS hides it and every
+  // handler checks the width first.
+  const phoneW = () => window.matchMedia('(max-width: 860px)').matches;
+  const PH_ICON = {
+    command: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M4.5 7l5 5-5 5M12 18h7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tool: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M14.7 4.3a4.5 4.5 0 0 0-5.6 5.6l-5.3 5.3a2 2 0 0 0 2.9 2.9l5.3-5.3a4.5 4.5 0 0 0 5.6-5.6l-2.7 2.7-2.6-.5-.5-2.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    read: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M6.5 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 3.5V8H18M8.5 12.5h7M8.5 16h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M11 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h7L18 8v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 3.5V8H18M18.6 13.4l2 2-5.6 5.6-2.7.7.7-2.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    search: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    web: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+    agent: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5l1.9 5.3 5.3 1.9-5.3 1.9L12 17.9l-1.9-5.3-5.3-1.9 5.3-1.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    chev: '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    back: '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    close: '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    file: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M11 20.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5h7L18 8v3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 3.5V8H18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="17" cy="17.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M17 19.2v-3.4M15.5 17.2l1.5-1.5 1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    model: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.8 2.8M15.2 15.2L18 18M18 6l-2.8 2.8M8.8 15.2L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    connectors: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="3.5" y="9.5" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="15" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9" y="15" width="5.5" height="5.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="12.5" y="3.5" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  };
+  const phKind = (name) => { const k = TOOL_KIND[name] || (/^mcp__claude-in-chrome__/.test(name || '') ? 'fetch' : 'tool'); return k === 'command' || k === 'finished' ? 'command' : k === 'read' || k === 'sent' ? 'read' : k === 'edit' || k === 'create' ? 'edit' : k === 'search' ? 'search' : k === 'fetch' || k === 'browse' ? 'web' : k === 'agent' ? 'agent' : 'tool'; };
+
+  // ---- the one bottom sheet: a handle, × (or ‹ inside a sheet's second view), a title, tools
+  // on the right; swipe it down, tap outside it, or Escape to close.
+  const sheetWrap = el('div', 'ph-sheet-wrap hidden');
+  sheetWrap.innerHTML = '<div class="ph-sheet-backdrop"></div><div class="ph-sheet" role="dialog" aria-modal="true"><div class="ph-sheet-grab"><span></span></div><div class="ph-sheet-head"><button class="ph-sheet-x ph-glass-btn" type="button" aria-label="Close"></button><div class="ph-sheet-title"></div><div class="ph-sheet-tools"></div></div><div class="ph-sheet-body"></div></div>';
+  document.body.appendChild(sheetWrap);
+  const sheetEl = sheetWrap.querySelector('.ph-sheet'), sheetBody = sheetWrap.querySelector('.ph-sheet-body'), sheetX = sheetWrap.querySelector('.ph-sheet-x');
+  let sheetView = null; // { id, title, tools, render, back }
+  function showSheet(view) {
+    sheetView = view;
+    sheetWrap.querySelector('.ph-sheet-title').textContent = view.title || '';
+    const tools = sheetWrap.querySelector('.ph-sheet-tools'); tools.innerHTML = '';
+    for (const t of view.tools || []) tools.appendChild(t);
+    tools.classList.toggle('pill', (view.tools || []).filter((t) => t.classList.contains('ph-sheet-icon')).length > 0);
+    sheetX.innerHTML = view.back ? PH_ICON.back : PH_ICON.close; sheetX.setAttribute('aria-label', view.back ? 'Back' : 'Close');
+    sheetWrap.dataset.view = view.id || '';
+    sheetBody.innerHTML = ''; view.render(sheetBody); sheetBody.scrollTop = 0;
+    if (sheetWrap.classList.contains('hidden')) {
+      sheetWrap.classList.remove('hidden', 'closing'); sheetEl.style.transform = '';
+      sheetWrap.classList.add('opening'); requestAnimationFrame(() => requestAnimationFrame(() => sheetWrap.classList.remove('opening')));
+    }
+  }
+  function closeSheet() {
+    if (sheetWrap.classList.contains('hidden')) return;
+    sheetView = null; sheetWrap.classList.add('closing'); sheetEl.style.transform = '';
+    setTimeout(() => { if (!sheetView) sheetWrap.classList.add('hidden'); sheetWrap.classList.remove('closing'); }, 220);
+  }
+  sheetX.addEventListener('click', () => sheetView?.back ? sheetView.back() : closeSheet());
+  sheetWrap.querySelector('.ph-sheet-backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetView) { e.stopPropagation(); closeSheet(); } }, true);
+  // Swipe down from the handle or the head, or from the body once it is scrolled to its top.
+  // Pointer events, so a finger, a mouse and a test's shDrag all do the same thing.
+  let shDrag = null;
+  sheetEl.addEventListener('pointerdown', (e) => {
+    const onHead = e.target.closest('.ph-sheet-grab, .ph-sheet-head') && !e.target.closest('button');
+    const inBody = e.target.closest('.ph-sheet-body') && sheetBody.scrollTop <= 0 && e.pointerType === 'touch';
+    if (!onHead && !inBody) return;
+    shDrag = { y: e.clientY, t: Date.now(), dy: 0, id: e.pointerId, live: !!onHead };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!shDrag || e.pointerId !== shDrag.id) return;
+    shDrag.dy = Math.max(0, e.clientY - shDrag.y);
+    if (!shDrag.live && shDrag.dy > 8) shDrag.live = true;
+    if (shDrag.live) { sheetEl.style.transition = 'none'; sheetEl.style.transform = `translateY(${shDrag.dy}px)`; }
+  });
+  const endDrag = (e) => {
+    if (!shDrag || e.pointerId !== shDrag.id) return;
+    const d = shDrag; shDrag = null; sheetEl.style.transition = '';
+    if (!d.live) return;
+    const fast = d.dy / Math.max(1, Date.now() - d.t) > 0.6;
+    if (d.dy > Math.min(140, sheetEl.offsetHeight * 0.3) || (fast && d.dy > 30)) closeSheet(); else sheetEl.style.transform = '';
+  };
+  window.addEventListener('pointerup', endDrag); window.addEventListener('pointercancel', endDrag);
+
+  const phBtn = (cls, html, label, onClick) => { const b = el('button', cls); b.type = 'button'; b.innerHTML = html; if (label) { b.setAttribute('aria-label', label); b.title = label; } b.addEventListener('click', onClick); return b; };
+  // A row of a card: icon, label, a value on the right, ›.
+  function phRow({ icon = '', label, value = '', chev = false, onClick, cls = '' }) {
+    const r = el('button', 'ph-row' + (cls ? ' ' + cls : '')); r.type = 'button';
+    if (icon) { const i = el('span', 'ph-row-ic'); i.innerHTML = icon; r.appendChild(i); }
+    r.appendChild(el('span', 'ph-row-label', label));
+    if (value) r.appendChild(el('span', 'ph-row-value', value));
+    if (chev) { const c = el('span', 'ph-row-chev'); c.innerHTML = PH_ICON.chev; r.appendChild(c); }
+    if (onClick) r.addEventListener('click', onClick);
+    return r;
+  }
+  const phCard = (...rows) => { const c = el('div', 'ph-card'); rows.filter(Boolean).forEach((r) => c.appendChild(r)); return c; };
+
+  // ---- the steps of a group, on a timeline; a step opens its input and output in the same sheet
+  function stepRows(g) { return [...g.querySelectorAll(':scope > .group-body > details.step')]; }
+  const stepLabel = (s) => [s.querySelector('.name')?.textContent, s.querySelector('.arg')?.textContent].filter(Boolean).join(' ').trim() || s._toolName || 'Step';
+  function stepDetail(s, back) {
+    return {
+      id: 'step', title: stepLabel(s), back,
+      render: (b) => {
+        const d = el('div', 'ph-step-detail');
+        const body = s.querySelector('.step-body');
+        if (body && body.childNodes.length) d.appendChild(body.cloneNode(true)); else d.appendChild(el('div', 'muted', 'Nothing to show yet.'));
+        b.appendChild(d);
+      },
+    };
+  }
+  function openSteps(g) {
+    const steps = stepRows(g); if (!steps.length) return;
+    const title = g.querySelector(':scope > summary')?.textContent.trim() || 'Steps';
+    const list = {
+      id: 'steps', title,
+      render: (b) => {
+        const tl = el('div', 'ph-timeline');
+        for (const s of steps) {
+          const r = phRow({ icon: PH_ICON[phKind(s._toolName)], label: stepLabel(s), chev: true, cls: 'ph-step' + (s.classList.contains('error') ? ' error' : ''), onClick: () => showSheet(stepDetail(s, () => showSheet(list))) });
+          tl.appendChild(r);
+        }
+        b.appendChild(tl);
+      },
+    };
+    showSheet(steps.length === 1 ? stepDetail(steps[0], null) : list);
+  }
+  // A group's line on the phone is a button for its sheet rather than a fold that opens in place.
+  thread.addEventListener('click', (e) => {
+    if (!phoneW()) return;
+    const s = e.target.closest('details.tool-group > summary'); if (!s) return;
+    const g = s.parentElement; if (g.classList.contains('lone-task') || g._fromCli) return;
+    e.preventDefault(); e.stopPropagation(); openSteps(g);
+  }, true);
+
+  // ---- usage: the plan's limits as Claude reports them, the ring's number, and the Usage sheet
+  const pctOf = (lim) => lim && lim.utilization != null ? Math.round(lim.utilization * (lim.utilization <= 1 ? 100 : 1)) : null;
+  const dayName = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long' });
+  const resetsAt = (iso) => iso ? 'Resets ' + new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  // The ring shows the limit nearest to running out, of the 5-hour and the weekly one; with no plan
+  // limits known (an API key, or none read yet) it is the context window instead, and the sheet says which.
+  function ringValue() {
+    const L = usage.limits?.rate_limits;
+    const five = pctOf(L?.five_hour), week = pctOf(L?.seven_day);
+    if (five != null || week != null) return (week ?? -1) >= (five ?? -1) ? { pct: week, what: 'your weekly limit (all models)' } : { pct: five, what: 'your current 5-hour session limit' };
+    if (usage.context) return { pct: Math.round(usage.context.percentage), what: 'how full this session’s context window is' };
+    return null;
+  }
+  // "On track…" from the weekly window alone: how much is used against how much of the week has gone.
+  function forecast() {
+    const w = usage.limits?.rate_limits?.seven_day; const u = pctOf(w);
+    if (u == null || !w.resets_at) return null;
+    const left = Date.parse(w.resets_at) - Date.now(), WEEK = 7 * 86400000;
+    if (!(left > 0)) return null;
+    const day = dayName(w.resets_at);
+    if (u >= 100) return { warn: true, text: `You’ve reached your weekly limit. It resets ${resetsAt(w.resets_at).replace(/^Resets /, '')}.` };
+    const gone = Math.min(1, Math.max(0, 1 - left / WEEK));
+    if (gone < 0.05) return { text: `A new week started. It resets ${day}.` };
+    const atReset = u / gone;
+    if (atReset <= 90) return { text: `On track. You should reach ${day}’s reset with room to spare.` };
+    if (atReset <= 100) return { text: `On track, just. At this pace you’ll use about ${Math.round(atReset)}% by ${day}’s reset.` };
+    const runsOut = Date.now() + (100 - u) / (u / (WEEK - left));
+    return { warn: true, text: `At this pace you’ll reach your weekly limit ${new Date(runsOut).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}, before ${day}’s reset.` };
+  }
+  function paintPhoneUsage() {
+    try {
+      const btn = $('#ph-usage'); if (!btn) return;
+      btn.classList.toggle('hidden', !state.current); $('#ph-panes')?.classList.toggle('hidden', !state.current);
+      const v = ringValue();
+      btn.querySelector('.ph-ring-n').textContent = v ? String(v.pct) : '';
+      btn.querySelector('.ph-ring-fill').setAttribute('stroke-dasharray', `${v ? Math.max(0, Math.min(100, v.pct)) : 0} 100`);
+      btn.classList.toggle('hot', !!v && v.pct >= 90);
+      btn.title = v ? `${v.pct}% · ${v.what}` : 'Usage';
+      if (sheetView?.id === 'usage') showSheet(usageView());
+    } catch {}
+  }
+  let usageInfo = false;
+  function limitRow(name, lim) {
+    const u = pctOf(lim); if (u == null) return null;
+    const r = el('div', 'ph-limit');
+    const h = el('div', 'ph-limit-head'); h.appendChild(el('span', 'ph-limit-name', name)); h.appendChild(el('span', 'ph-limit-used', u + '% used')); r.appendChild(h);
+    const bar = el('div', 'ph-limit-bar' + (u >= 90 ? ' hot' : '')); const i = el('i'); i.style.width = Math.min(100, u) + '%'; bar.appendChild(i); r.appendChild(bar);
+    if (lim.resets_at) r.appendChild(el('div', 'ph-limit-reset', resetsAt(lim.resets_at)));
+    return r;
+  }
+  function usageView() {
+    const refresh = phBtn('ph-sheet-icon', PH_ICON.refresh, 'Refresh', async () => {
+      refresh.classList.add('spin');
+      try { const u = await api(`/sessions/${state.current}/usage`); usage.context = u.context || usage.context; usage.limits = u.limits || usage.limits; paintUsage(); } catch {}
+      refresh.classList.remove('spin');
+    });
+    const info = phBtn('ph-sheet-icon', PH_ICON.info, 'About these numbers', () => { usageInfo = !usageInfo; showSheet(usageView()); });
+    return {
+      id: 'usage', title: 'Usage', tools: [refresh, info],
+      render: (b) => {
+        const L = usage.limits?.rate_limits, v = ringValue(), f = forecast(), c = usage.context;
+        if (usageInfo) b.appendChild(el('div', 'ph-note muted', (v ? `The number on the ring is ${v.what}. ` : '') + 'Plan limits are your Claude account’s, as Claude reports them, and count what you use everywhere, not only here.'));
+        if (f) b.appendChild(el('div', 'ph-forecast' + (f.warn ? ' warn' : ''), f.text));
+        const weekly = [limitRow('All models', L?.seven_day), limitRow('Opus only', L?.seven_day_opus), limitRow('Sonnet only', L?.seven_day_sonnet), ...(L?.model_scoped || []).map((m) => limitRow(m.display_name + ' only', m))].filter(Boolean);
+        if (weekly.length) { b.appendChild(el('div', 'ph-section', 'Weekly limits')); b.appendChild(phCard(...weekly)); }
+        const five = limitRow('5-hour limit', L?.five_hour);
+        if (five) { b.appendChild(el('div', 'ph-section', 'Current session')); b.appendChild(phCard(five)); }
+        if (!five && !weekly.length) b.appendChild(el('div', 'ph-note muted', 'Plan limits show here once Claude reports them - after a turn from this app, for an account signed in with Claude (an API key has none).'));
+        if (state.current) {
+          b.appendChild(el('div', 'ph-section', 'Context window'));
+          const r = el('div', 'ph-limit');
+          const pct = c ? Math.round(c.percentage) : null;
+          const h = el('div', 'ph-limit-head'); h.appendChild(el('span', 'ph-limit-name', c ? `${fmtK(c.totalTokens)} of ${fmtK(c.maxTokens)} tokens` : 'This session')); h.appendChild(el('span', 'ph-limit-used', pct != null ? pct + '% used' : 'Unknown until this session runs a turn')); r.appendChild(h);
+          if (c) { const bar = el('div', 'ph-limit-bar'); const i = el('i'); i.style.width = Math.min(100, pct) + '%'; bar.appendChild(i); r.appendChild(bar); }
+          const foot = el('div', 'ph-limit-reset', 'Compacts automatically at 97%');
+          const comp = phBtn('link-btn ph-compact', 'Compact session', '', () => { closeSheet(); $('#usage-compact').click(); });
+          const fr = el('div', 'ph-limit-foot'); fr.appendChild(foot); fr.appendChild(comp); r.appendChild(fr);
+          b.appendChild(phCard(r));
+        }
+      },
+    };
+  }
+  $('#ph-usage').addEventListener('click', () => {
+    showSheet(usageView());
+    if (state.current) api(`/sessions/${state.current}/usage`).then((u) => { usage.context = u.context || usage.context; usage.limits = u.limits || usage.limits; paintUsage(); }).catch(() => {});
+  });
+
+  // ---- the panes, which have no title-bar row on a phone
+  $('#ph-panes').addEventListener('click', () => showSheet({
+    id: 'panes', title: 'Panes',
+    render: (b) => {
+      const go = (fn) => () => { closeSheet(); fn(); };
+      b.appendChild(phCard(
+        phRow({ icon: PH_ICON.agent, label: 'Artifacts', chev: true, onClick: go(() => openArtifacts()) }),
+        phRow({ icon: PH_ICON.read, label: 'Files', chev: true, onClick: go(() => openFiles()) }),
+        phRow({ icon: PH_ICON.edit, label: 'Changes', chev: true, onClick: go(() => openChanges()) }),
+        phRow({ icon: PH_ICON.command, label: 'Terminal', chev: true, onClick: go(() => toggleTerminal()) }),
+        phRow({ icon: PH_ICON.web, label: 'Browser', chev: true, onClick: go(() => openPreview()) }),
+        visibleTasks().length ? phRow({ icon: PH_ICON.tool, label: 'Tasks', value: String(visibleTasks().filter((t) => t.status === 'running').length || ''), chev: true, onClick: go(() => openTasks()) }) : null,
+      ));
+    },
+  }));
+
+  // ---- + : Add context. A web page cannot show the photo library inline the way the app does,
+  // so Photos is the system picker, beside Camera and Add files; then the permission mode, the
+  // model and the connectors that the row under the box holds on a wide window.
+  const photoInput = el('input'); photoInput.type = 'file'; photoInput.accept = 'image/*'; photoInput.multiple = true; photoInput.hidden = true;
+  const cameraInput = el('input'); cameraInput.type = 'file'; cameraInput.accept = 'image/*'; cameraInput.setAttribute('capture', 'environment'); cameraInput.hidden = true;
+  for (const i of [photoInput, cameraInput]) { document.body.appendChild(i); i.addEventListener('change', () => { addFiles([...i.files]); i.value = ''; }); }
+  function addContextView() {
+    const photos = el('button', 'ph-sheet-text', 'Photos'); photos.type = 'button';
+    photos.addEventListener('click', () => { closeSheet(); photoInput.click(); });
+    return {
+      id: 'add', title: 'Add context', tools: [photos],
+      render: (b) => {
+        const mode = (MODES.find((x) => x.id === state.mode) || MODES[0]).name;
+        b.appendChild(phCard(
+          phRow({ icon: PH_ICON.camera, label: 'Camera', onClick: () => { closeSheet(); cameraInput.click(); } }),
+          phRow({ icon: PH_ICON.file, label: 'Add files', onClick: () => { closeSheet(); $('#file-input').click(); } }),
+        ));
+        b.appendChild(phCard(phRow({ icon: PH_ICON.bolt, label: 'Permission', value: mode, chev: true, cls: 'ph-perm', onClick: () => showSheet(modeView()) })));
+        b.appendChild(phCard(phRow({ icon: PH_ICON.model, label: 'Model', value: $('#model-label').textContent, chev: true, cls: 'ph-model', onClick: () => { closeSheet(); setTimeout(() => $('#model-btn').click()); } })));
+        b.appendChild(phCard(phRow({ icon: PH_ICON.connectors, label: 'Connectors', chev: true, cls: 'ph-connectors', onClick: () => { closeSheet(); openConnectors(); paintVersion(); } })));
+      },
+    };
+  }
+  function modeView() {
+    return {
+      id: 'mode', title: 'Permission', back: () => showSheet(addContextView()),
+      render: (b) => {
+        b.appendChild(phCard(...MODES.map((x) => {
+          const r = phRow({ label: x.name, cls: 'ph-mode' + (x.id === state.mode ? ' sel' : ''), onClick: () => { state.mode = x.id; localStorage.setItem('cr.mode', x.id); renderModeChip(); pushControls({ permissionMode: x.id }); showSheet(addContextView()); } });
+          r.querySelector('.ph-row-label').appendChild(el('span', 'ph-row-desc', x.desc));
+          return r;
+        })));
+      },
+    };
+  }
+  // Ahead of the + button's own menu: on a phone the tap is the sheet's.
+  $('#composer').addEventListener('click', (e) => {
+    if (!phoneW() || !e.target.closest('#attach-btn')) return;
+    e.preventDefault(); e.stopPropagation(); document.querySelectorAll('.menu').forEach((x) => x.classList.add('hidden'));
+    showSheet(addContextView());
+  }, true);
+
+  // ---- the box's words: the iOS app's while a session is open (the new-session prompt keeps its own)
+  // While Claude works the wide box explains Enter and Ctrl+Enter, which a phone keyboard has neither of.
+  const phReply = () => $('#dictate-btn').classList.contains('hidden') ? 'Reply to Claude' : 'Reply to Claude or hold to talk';
+  const PH_PLACEHOLDER = (p) => p === 'Type / for commands' || /^\u21b5 to send/.test(p) ? phReply : null;
+  let wideHolder = input.placeholder, phSetting = false;
+  function phonePlaceholder() {
+    const want = phoneW() && PH_PLACEHOLDER(wideHolder) ? PH_PLACEHOLDER(wideHolder)() : wideHolder;
+    if (input.placeholder !== want) { phSetting = true; input.placeholder = want; phSetting = false; }
+  }
+  new MutationObserver(() => { if (phSetting) return; wideHolder = input.placeholder; phonePlaceholder(); }).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
+  window.matchMedia('(max-width: 860px)').addEventListener?.('change', () => { phonePlaceholder(); if (!phoneW()) closeSheet(); });
+  phonePlaceholder();
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.
