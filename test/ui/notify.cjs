@@ -272,16 +272,7 @@ async function main() {
     const { browser, page, errors } = await open(webkit, devices['iPhone 15 Pro Max']);
     await page.evaluate(() => document.getElementById('app').classList.add('sidebar-open'));
     await page.click('#account-btn');
-    await until(() => page.isVisible('#account-menu .menu-item:has-text("Keyboard shortcuts")'), 5000);
-    await page.click('#account-menu .menu-item:has-text("Keyboard shortcuts")');
-    check('iphone: the shortcuts panel opens', await until(() => page.isVisible('#shortcuts-modal .sc-card'), 5000));
-    const over = await page.evaluate(() => [...document.querySelectorAll('#shortcuts-modal .sc-card, #shortcuts-modal .sc-card *')].filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className || n.tagName));
-    check('iphone: it fits the screen', !over.length, over.join(', '));
-    await page.screenshot({ path: path.join(SHOTS, 'notify-shortcuts-iphone.png') });
-    await page.click('#shortcuts-modal .sc-close');
-    await page.evaluate(() => document.getElementById('app').classList.add('sidebar-open'));
-    await page.click('#account-btn');
-    await page.click('#account-menu .menu-item:has-text("Notifications")');
+    await page.click('#set-home [data-row="Notifications"]');
     check('iphone: notifications say what it takes (Home Screen)', await until(async () => /Home Screen/.test(await page.textContent('#nf-desc')), 5000), await page.textContent('#nf-desc'));
     const over2 = await page.evaluate(() => [...document.querySelectorAll('.set-pane[data-pane="notifications"] *')].filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className || n.tagName));
     check('iphone: the setting fits the screen', !over2.length, over2.join(', '));

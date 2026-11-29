@@ -2238,6 +2238,7 @@ app.get('/a/t/:ticket', (req, res) => {
 });
 app.get('/a/:token', (req, res) => { const m = artifacts.byShare(req.params.token); m ? sendArtifactPage(res, m) : artifactGone(res); });
 const artFail = (res, e) => res.status(/^bad /.test(e.message) ? 400 : 500).json({ error: e.message });
+app.get('/api/artifacts', (req, res) => { try { res.json({ artifacts: artifacts.listAll() }); } catch (e) { artFail(res, e); } });
 app.get('/api/sessions/:id/artifacts', (req, res) => { try { res.json({ artifacts: artifacts.list(req.params.id) }); } catch (e) { artFail(res, e); } });
 app.get('/api/sessions/:id/artifacts/:aid', (req, res) => { try { const a = artifacts.get(req.params.id, req.params.aid, req.query.v); a ? res.json(a) : res.status(404).json({ error: 'No such artifact' }); } catch (e) { artFail(res, e); } });
 app.get('/api/sessions/:id/artifacts/:aid/page', (req, res) => { try { const a = artifacts.get(req.params.id, req.params.aid, req.query.v); if (!a) return res.status(404).end(); res.type('html').send(artifacts.renderPage(a.type, a.content, a.title)); } catch (e) { artFail(res, e); } });

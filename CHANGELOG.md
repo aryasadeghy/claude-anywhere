@@ -9,6 +9,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **The phone's drawer and Settings look and work like the Claude iOS app.** Below 860 px the sidebar
+  is a serif "Claude" header with round search and filter buttons, a Projects / Code / Artifacts /
+  Scheduled list, collapsible Pinned and one flat Recents (a `</>` or a chat bubble per session), the
+  avatar and a floating New session. Artifacts lists what every session made (`GET /api/artifacts`);
+  Settings is a full-height sheet of grouped rows that push each pane. Wide screens are unchanged.
 - **Relaunch to update, in the title bar, on every device.** A newer release is downloaded in the
   background (resumable, size-checked, never run half-written) and a persistent button replaces the
   dismissible banner. Its popover shows both versions and the notes, and offers Relaunch now

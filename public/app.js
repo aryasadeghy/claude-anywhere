@@ -161,6 +161,7 @@
   let lastVersion = null; // the last /version answer, shared by the General and About panes
   function openSettings(pane = 'general') {
     settingsModal.classList.remove('hidden');
+    if (phoneUI()) phSettingsShow(pane);
     settingsModal.querySelectorAll('.set-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === pane));
     settingsModal.querySelectorAll('.set-tab').forEach((t) => t.classList.toggle('sel', t.dataset.pane === pane));
     if (pane === 'general') paintGeneral();
@@ -813,7 +814,7 @@
     chip.classList.toggle('hidden', !activeComputer?.remote);
     chip.textContent = activeComputer?.remote ? activeComputer.name : '';
     $('#sidebar-user').title = 'Click to switch account\n' + [acc.name, acc.email, acc.org, acc.plan && 'Plan: ' + acc.plan, 'Auth: ' + (acc.auth || '?'), 'Source: ' + (acc.source || '?'), acc.projectsDir && 'Sessions: ' + acc.projectsDir].filter(Boolean).join('\n');
-    $('#sidebar-avatar').textContent = (me.userName || 'U')[0].toUpperCase(); $('#foot-host').textContent = me.host;
+    $('#sidebar-avatar').textContent = (me.userName || 'U')[0].toUpperCase(); if (phoneUI()) phPaintAccount(); $('#foot-host').textContent = me.host;
     return me;
   }
 
@@ -1015,7 +1016,7 @@
   function sessionRow(s, kind = 'session', group = null) {
     const onBranch = s.branch && !/^(main|master)$/i.test(s.branch);
     const attn = s.needsInput ? 'needs-input' : s.failed ? 'failed' : s.unread ? 'unread' : '';
-    const a = el('a', 'session-item' + (s.id === state.current ? ' active' : '') + (s.pinned ? ' pinned' : '') + (onBranch ? ' on-branch' : '') + (working(s) ? ' working' : '') + (attn ? ' ' + attn : '') + (s.parentId ? ' session-child' : ''));
+    const a = el('a', 'session-item' + (s.id === state.current ? ' active' : '') + (s.pinned ? ' pinned' : '') + (onBranch ? ' on-branch' : '') + (working(s) ? ' working' : '') + (attn ? ' ' + attn : '') + (s.parentId ? ' session-child' : '') + (s.chat ? ' is-chat' : ''));
     a.href = '#/s/' + s.id; a.title = s.title + (s.branch ? '\nBranch: ' + s.branch : '') + (s.archived ? '\nArchived' : '') + (s.parentId ? '\nStarted by Claude, nested under its parent session' : ''); a.dataset.id = s.id;
     if (selected.has(s.id)) a.classList.add('selected');
     if (s.archived) a.classList.add('is-archived');
@@ -1516,8 +1517,10 @@
       list.appendChild(g);
     }
     const q = (state.search || '').trim().toLowerCase();
-    const byProject = state.view.group === 'project';
-    const byNone = state.view.group === 'none';
+    // The phone's drawer is one flat Recents like the Claude app; the project view is its Projects page.
+    const phoneFlat = phoneUI();
+    const byProject = !phoneFlat && state.view.group === 'project';
+    const byNone = phoneFlat || state.view.group === 'none';
     const manual = manualOrder();
     const groups = new Map();
     for (const s of state.sessions) {
@@ -1539,7 +1542,7 @@
       items = nestChildren(items); // a session start_session made slots in right under its parent, indented
       const name = byProject ? (items[0].project || 'Other') : k;
       const memo = byProject ? name : state.view.group + ':' + name; // a date bucket and a project can share a name
-      const g = el('details', 'project-group'); g.open = q ? true : !collapsed.has(memo);
+      const g = el('details', 'project-group' + (phoneFlat ? ' ph-recents' : '')); g.open = q ? true : !collapsed.has(memo);
       const sm = el('summary'); sm.innerHTML = CHEV_SVG; sm.appendChild(el('span', null, name)); sm.appendChild(el('span', 'cnt', String(items.length)));
       if (byProject) {
         // "+" on the project row: a new session in that folder, like Desktop
@@ -8446,6 +8449,164 @@
     $('#greeting-text').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (state.userName ? ', ' + state.userName : '');
     input.focus();
   }
+  // ---------- phone-nav: the drawer and Settings the way the Claude iOS app draws them ----------
+  // Below 860 px the sidebar is a drawer with a nav list (Projects, Code, Artifacts, Scheduled)
+  // over one flat Recents, and Settings is a full-height sheet whose panes are pushed one at a
+  // time. All of it is built here and hidden above that width, so the desktop layout is untouched.
+  function phoneUI() { return window.matchMedia('(max-width: 860px)').matches; } // a declaration: renderSessions asks before this block has run
+  const phIcon = (d) => '<svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const PH_ICO = {
+    projects: phIcon('<path d="M5 9h14v10.2a1.3 1.3 0 0 1-1.3 1.3H6.3A1.3 1.3 0 0 1 5 19.2z"/><path d="M6.5 6h11M8.5 3.2h7"/><path d="M9.5 13h5" />'),
+    code: phIcon('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.6 4.5L10.4 19.5"/>'),
+    artifacts: phIcon('<rect x="3.5" y="7" width="12" height="13.5" rx="2.2"/><path d="M8.5 7V5.2a2 2 0 0 1 2-2H18a2.5 2.5 0 0 1 2.5 2.5V14a2 2 0 0 1-2 2h-2"/>'),
+    scheduled: phIcon('<circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.2 2"/>'),
+    chat: phIcon('<path d="M4.5 12a7.5 7.5 0 1 1 3.1 6.1L3.5 19.5l1.2-3.9A7.4 7.4 0 0 1 4.5 12z"/>'),
+    back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    info: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    chev: '<svg class="go" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></svg>',
+    person: phIcon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6z"/>'),
+    bell: phIcon('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
+    shield: phIcon('<path d="M12 3l7.5 2.8v5.6c0 4.3-3 7.6-7.5 9.6-4.5-2-7.5-5.3-7.5-9.6V5.8z"/><rect x="9.2" y="10.8" width="5.6" height="4.4" rx="1"/>'),
+    sliders: phIcon('<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'),
+    download: phIcon('<path d="M12 4v11M7.5 10.8l4.5 4.4 4.5-4.4M5 19.5h14"/>'),
+    monitor: phIcon('<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+    gear: phIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.4 2.5a7.3 7.3 0 0 1 2 .8l2.8-.6 1.8 3-1.9 2.1a7.5 7.5 0 0 1 0 2l1.9 2.1-1.8 3-2.8-.6a7.3 7.3 0 0 1-2 .8L12 21.2l-1.4-2.5a7.3 7.3 0 0 1-2-.8l-2.8.6-1.8-3 1.9-2.1a7.5 7.5 0 0 1 0-2L4 8.2l1.8-3 2.8.6a7.3 7.3 0 0 1 2-.8z"/>'),
+    plug: phIcon('<path d="M9 3.5v5M15 3.5v5M6 8.5h12v2.5a6 6 0 0 1-12 0z"/><path d="M12 17v3.5"/>'),
+    info2: phIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>'),
+  };
+
+  // --- the drawer ---
+  const phSidebar = $('#sidebar');
+  const phNav = el('nav', 'ph-nav'); phNav.id = 'ph-nav';
+  const phPage = el('div', 'ph-page'); phPage.id = 'ph-page';
+  let phStack = []; // the pages pushed on the drawer: [{ title, paint }]
+  function phClosePages() { phStack = []; phSidebar.classList.remove('ph-paged'); phPage.innerHTML = ''; }
+  function phShow() {
+    const top = phStack[phStack.length - 1];
+    if (!top) return phClosePages();
+    phSidebar.classList.add('ph-paged'); phPage.innerHTML = '';
+    const head = el('div', 'ph-page-head');
+    const back = el('button', 'ph-round'); back.type = 'button'; back.setAttribute('aria-label', 'Back'); back.innerHTML = PH_ICO.back;
+    back.addEventListener('click', () => { phStack.pop(); phShow(); });
+    head.appendChild(back); head.appendChild(el('span', 'ph-title', top.title)); phPage.appendChild(head);
+    const body = el('div', 'ph-page-body'); phPage.appendChild(body);
+    top.paint(body);
+  }
+  function phPush(title, paint) { phStack.push({ title, paint }); phShow(); }
+  const phRow = (icon, title, sub, onClick) => {
+    const b = el('button', 'ph-row'); b.type = 'button'; b.innerHTML = icon;
+    const t = el('span', 'ph-row-t'); const n = el('span', 'ph-row-n', title); n.dir = 'auto'; t.appendChild(n); if (sub) t.appendChild(el('span', 'ph-row-s', sub));
+    b.appendChild(t); b.addEventListener('click', onClick); return b;
+  };
+  const phLive = () => state.sessions.filter((s) => !s.archived);
+  function phSessionsPage(body, list, empty) {
+    if (!list.length) { body.appendChild(el('div', 'ph-empty', empty)); return; }
+    for (const s of list.slice().sort((a, b) => b.lastModified - a.lastModified)) body.appendChild(sessionRow(s));
+  }
+  function phProjectsPage(body) {
+    const groups = new Map();
+    for (const s of phLive()) { if (s.chat) continue; const k = groupKey(s); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    for (const sec of state.sections) {
+      const rows = sec.sessionIds.map((id) => state.sessions.find((s) => s.id === id)).filter(Boolean);
+      body.appendChild(phRow(PH_ICO.projects, sec.name, rows.length + (rows.length === 1 ? ' session' : ' sessions'), () => phPush(sec.name, (b) => phSessionsPage(b, rows, 'Nothing in this section yet.'))));
+    }
+    const sorted = [...groups.values()].sort((a, b) => Math.max(...b.map((s) => s.lastModified)) - Math.max(...a.map((s) => s.lastModified)));
+    for (const items of sorted) {
+      const name = items[0].project || 'Other';
+      body.appendChild(phRow(PH_ICO.projects, name, items.length + (items.length === 1 ? ' session' : ' sessions'), () => phPush(name, (b) => phSessionsPage(b, items, 'Nothing here yet.'))));
+    }
+    if (!body.children.length) body.appendChild(el('div', 'ph-empty', 'No projects yet. A session in a folder shows up here.'));
+  }
+  async function phArtifactsPage(body) {
+    body.appendChild(el('div', 'ph-empty', 'Loading…'));
+    let list = [];
+    try { list = (await api('/artifacts')).artifacts; } catch (e) { body.innerHTML = ''; body.appendChild(el('div', 'ph-empty', e.message)); return; }
+    body.innerHTML = '';
+    if (!list.length) { body.appendChild(el('div', 'ph-empty', 'Nothing made yet. Ask Claude for a page, a diagram or a document and it lands here.')); return; }
+    for (const a of list) {
+      const from = state.sessions.find((s) => s.id === a.sid);
+      body.appendChild(phRow(PH_ICO.artifacts, a.title, [ART_TYPES[a.type] || a.type, from ? from.title : 'a session that is gone', ago(a.updated)].join(' · '), () => phOpenArtifact(a)));
+    }
+  }
+  async function phOpenArtifact(a) {
+    app.classList.remove('sidebar-open'); phClosePages();
+    if (state.current !== a.sid) { location.hash = '#/s/' + a.sid; for (let i = 0; i < 60 && state.current !== a.sid; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 400)); }
+    openArtifacts(a.id);
+  }
+  for (const [key, label, run] of [
+    ['projects', 'Projects', () => phPush('Projects', phProjectsPage)],
+    ['code', 'Code', () => phPush('Code', (b) => phSessionsPage(b, phLive().filter((s) => !s.chat), 'No sessions in a folder yet.'))],
+    ['artifacts', 'Artifacts', () => phPush('Artifacts', phArtifactsPage)],
+    ['scheduled', 'Scheduled', () => openScheduled()],
+  ]) {
+    const b = el('button', 'ph-nav-item'); b.type = 'button'; b.dataset.nav = key; b.innerHTML = PH_ICO[key] + '<span>' + label + '</span>';
+    b.addEventListener('click', run); phNav.appendChild(b);
+  }
+  $('#filter-menu').after(phNav);
+  phSidebar.insertBefore(phPage, phSidebar.querySelector('.sidebar-bottom'));
+  // The page is a snapshot of the list; a new session or another route starts from the drawer's top again.
+  window.addEventListener('hashchange', phClosePages);
+  const phNew = el('button', 'ph-new'); phNew.type = 'button'; phNew.id = 'ph-new'; phNew.innerHTML = PH_ICO.plus + '<span>New session</span>';
+  phNew.addEventListener('click', () => { phClosePages(); if (location.hash === '#/' || location.hash === '') { app.classList.remove('sidebar-open'); openNew(); } else { location.hash = '#/'; window.addEventListener('hashchange', () => setTimeout(() => app.classList.remove('sidebar-open'), 0), { once: true }); } }); // route() reopens the drawer after a Back; this is not one
+  phSidebar.querySelector('.sidebar-bottom').appendChild(phNew);
+  // The avatar is the way into Settings here; the menu it opens on a desktop has no room on a phone.
+  $('#account-btn').addEventListener('click', (e) => { if (!phoneUI()) return; e.stopImmediatePropagation(); app.classList.remove('sidebar-open'); openSettings('home'); }, true);
+  window.matchMedia('(max-width: 860px)').addEventListener?.('change', () => { phClosePages(); renderSessions(); });
+
+  // --- Settings as a sheet ---
+  const phCard = settingsModal.querySelector('.set-card');
+  const PANE_TITLES = { general: 'General', account: 'Account', notifications: 'Notifications', remote: 'Remote access', computers: 'Computers', connectors: 'Capabilities', about: 'About' };
+  let phSetTitle = '';
+  const phHead = el('div', 'set-phone-head');
+  const phBtnL = el('button', 'ph-round'); phBtnL.type = 'button'; phBtnL.id = 'set-ph-left';
+  const phBtnR = el('button', 'ph-round'); phBtnR.type = 'button'; phBtnR.id = 'set-ph-info'; phBtnR.setAttribute('aria-label', 'About'); phBtnR.innerHTML = PH_ICO.info;
+  const phHeadTitle = el('span', 'set-ph-title', 'Settings');
+  phHead.append(phBtnL, phHeadTitle, phBtnR);
+  const phHome = el('div', 'set-home'); phHome.id = 'set-home';
+  phCard.prepend(phHome); phCard.prepend(phHead);
+  function phSettingsShow(pane) {
+    const home = pane === 'home';
+    phCard.classList.toggle('pushed', !home);
+    phHeadTitle.textContent = home ? 'Settings' : (phSetTitle || PANE_TITLES[pane] || 'Settings'); phSetTitle = '';
+    phBtnL.innerHTML = home ? PH_ICO.close : PH_ICO.back; phBtnL.setAttribute('aria-label', home ? 'Close' : 'Back');
+    phBtnR.classList.toggle('invisible', !home);
+    if (home) { phPaintAccount(); phHome.scrollTop = 0; }
+  }
+  phBtnL.addEventListener('click', () => { if (phCard.classList.contains('pushed')) openSettings('home'); else $('#settings-close').click(); });
+  phBtnR.addEventListener('click', () => openSettings('about'));
+  function phPaintAccount() {
+    const name = $('#sidebar-name').textContent, sub = $('#sidebar-account').textContent;
+    const a = $('#set-ph-acct'); if (!a) return;
+    a.querySelector('.avatar').textContent = (name || 'U')[0].toUpperCase();
+    a.querySelector('.nm').textContent = name; a.querySelector('.sub').textContent = sub;
+    const ver = $('#sidebar-host').textContent.split(' · ').pop();
+    const aboutVal = phHome.querySelector('[data-pane="about"] .val'); if (aboutVal) aboutVal.textContent = /^\d/.test(ver) ? ver : '';
+  }
+  const phGoto = (pane, label, after) => () => { phSetTitle = label; openSettings(pane); if (after) setTimeout(after, 120); };
+  const scrollToRow = (sel) => () => { const r = $(sel)?.closest('.set-row'); if (r) r.scrollIntoView({ block: 'start' }); };
+  {
+    const card = el('div', 'set-grp set-ph-acct'); card.id = 'set-ph-acct';
+    const who = el('div', 'set-acct-row'); who.innerHTML = '<span class="avatar">U</span><span class="who"><span class="nm"></span><span class="sub"></span></span>'; card.appendChild(who);
+    const add = el('button', 'set-li set-add'); add.type = 'button'; add.id = 'set-ph-add'; add.innerHTML = PH_ICO.plus + '<span>Add account</span>';
+    add.addEventListener('click', () => { phSetTitle = 'Account'; openSettings('account'); addStep('choose'); });
+    card.appendChild(add); phHome.appendChild(card);
+    for (const [label, rows] of [
+      ['Account', [['Profile', 'person', 'account'], ['Notifications', 'bell', 'notifications'], ['Privacy and remote access', 'shield', 'remote']]],
+      ['App', [['General', 'gear', 'general'], ['Capabilities', 'sliders', 'connectors'], ['Claude Code', 'code', 'general', '#set-cc-desc'], ['Updates', 'download', 'general', '#set-update-desc'], ['Computers', 'monitor', 'computers'], ['About', 'info2', 'about']]],
+    ]) {
+      phHome.appendChild(el('div', 'set-grp-label', label));
+      const g = el('div', 'set-grp');
+      for (const [name, icon, pane, anchor] of rows) {
+        const b = el('button', 'set-li'); b.type = 'button'; b.dataset.pane = pane; b.dataset.row = name;
+        b.innerHTML = PH_ICO[icon] + '<span class="nm">' + name + '</span><span class="val"></span>' + PH_ICO.chev;
+        b.addEventListener('click', phGoto(pane, name, anchor && scrollToRow(anchor))); g.appendChild(b);
+      }
+      phHome.appendChild(g);
+    }
+  }
+
   const isPhone = () => window.matchMedia('(max-width: 860px)').matches;
   let cameBack = false, hadSession = false;
   window.addEventListener('popstate', () => { cameBack = true; });
