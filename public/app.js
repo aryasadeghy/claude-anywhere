@@ -8869,6 +8869,245 @@
   // Esc closes the window wherever the focus is (a row action leaves it on the page), before anything under it hears it.
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && srch.open) { e.stopPropagation(); swClose(); } }, true);
 
+  // ---------- p5-b: Artifacts and Plugins, two pages in the main area ----------
+  // Desktop draws both as full pages where the thread is (#/artifacts, #/plugins). The thread, the
+  // composer and the panes stay in the DOM and are only hidden (`.page-open`), so leaving by any other
+  // hash is the ordinary route() again. A phone has the drawer's own Artifacts page and Settings sheet:
+  // there the two hashes send you to those instead.
+  const pgView = el('div', 'page-view hidden'); pgView.id = 'page-view'; $('#scroll').after(pgView);
+  let pgName = null, pgSeq = 0;
+  const PG_TITLES = { artifacts: 'Artifacts', plugins: 'Plugins' };
+  const pgIcon = (d, s = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const PG_ICO = {
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', sort: '<path d="M7 5v14M7 19l-3-3M7 19l3-3M17 19V5M17 5l-3 3M17 5l3 3"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', plus: '<path d="M12 5v14M5 12h14"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5s-1.1 6.1-3.6 8.5c-2.5-2.4-3.6-5.2-3.6-8.5S9.5 5.9 12 3.5z"/>',
+    more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chev: '<path d="M6 9l6 6 6-6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', skill: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    docs: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>', slides: '<rect x="3.5" y="5" width="17" height="11.5" rx="1.8"/><path d="M12 16.5V20M8 20h8"/>',
+    sheets: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>', design: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>',
+    data: '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>', whiteboard: '<rect x="3.5" y="4" width="17" height="12" rx="1.8"/><path d="M7 12l3-3 2.5 2.5L17 7M9 20l3-4 3 4"/>',
+  };
+  const pgOff = () => { for (const p of pgView.querySelectorAll('.pg-pop')) p.remove(); };
+  document.addEventListener('click', (e) => { if (!e.target.closest?.('.pg-pop, .pg-anchor')) pgOff(); });
+  // A dropdown under its button: the same .menu and item() the rest of the app uses, opened downward.
+  function pgPop(anchor, build) {
+    const had = anchor.parentElement.querySelector(':scope > .pg-pop'); pgOff(); if (had) return;
+    const m = el('div', 'menu pg-pop'); build(m, () => pgOff()); anchor.parentElement.appendChild(m);
+  }
+  function pgBtn(icon, label, cls = '') { const b = el('button', 'pg-icon-btn ' + cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = pgIcon(icon, 18); return b; }
+  const pgAnchor = (...kids) => { const a = el('span', 'pg-anchor'); a.append(...kids); return a; };
+  // A tile or a menu row that wants Claude to do something starts a NEW chat with the words in the box,
+  // unsent and the caret after them. route() runs first (it was registered first), so the draft it
+  // restores cannot land on top of this.
+  function pgNewChat(prompt) {
+    setPlace('chat');
+    window.addEventListener('hashchange', () => { input.value = prompt; input.dispatchEvent(new Event('input')); input.focus(); input.setSelectionRange(prompt.length, prompt.length); }, { once: true });
+    location.hash = '#/';
+  }
+  function showPage(name) {
+    openNew(); // clears the open session and closes what hung off it
+    if (artOpen) closeArtifacts(); if (previewOpen) closePreview(); if (tasksOpen) closeTasks();
+    pgName = name; pgSeq++;
+    app.classList.add('page-open'); pgView.classList.remove('hidden'); pgView.innerHTML = ''; pgView.scrollTop = 0;
+    $('#chat-title').textContent = PG_TITLES[name]; $('#chat-meta').textContent = '';
+    (name === 'artifacts' ? pgArtifacts : pgPlugins)(pgView, pgSeq).catch((e) => { pgView.appendChild(el('div', 'pg-empty', e.message)); });
+  }
+  function hidePage() { if (!pgName) return; pgName = null; pgSeq++; app.classList.remove('page-open'); pgView.classList.add('hidden'); pgView.innerHTML = ''; }
+
+  // ----- Artifacts
+  const PG_TILES = [
+    ['Docs', 'docs', '#1f3f8f', 'Make a document about '], ['Slides', 'slides', '#b4531c', 'Make a slide deck about '], ['Sheets', 'sheets', '#2a7a46', 'Make a spreadsheet of '],
+    ['Design', 'design', '#6b3fa0', 'Design a web page for '], ['Data', 'data', '#b3262e', 'Make a chart of '], ['Whiteboard', 'whiteboard', '#a8277e', 'Draw a diagram of '],
+  ];
+  const PG_LIVE = new Set(['html', 'svg']); // pages that draw without running anything (a markdown page is drawn by its own script, so it stays a drawing)
+  const pgDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // What a card shows while there is no page to draw (or before it has loaded): the shape of the kind.
+  function pgSkeleton(type) {
+    const s = el('div', 'pg-skel pg-skel-' + (type === 'markdown' ? 'docs' : type === 'react' ? 'slides' : type));
+    const parts = type === 'react' ? 3 : type === 'mermaid' ? 4 : type === 'code' ? 7 : 6;
+    for (let i = 0; i < parts; i++) s.appendChild(el('i'));
+    return s;
+  }
+  function pgPreview(a) {
+    const box = el('div', 'pg-prev'); box.appendChild(pgSkeleton(a.type));
+    if (!PG_LIVE.has(a.type)) return box;
+    const load = async () => {
+      let page; try { page = await (await fetch(`/api/sessions/${a.sid}/artifacts/${a.id}/page`, { headers: { Authorization: 'Bearer ' + state.token } })).text(); } catch { return; }
+      if (!box.isConnected) return;
+      // No allow-same-origin and no allow-scripts: a picture of the page, not the page.
+      const f = el('iframe', 'pg-frame'); f.setAttribute('sandbox', ''); f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); f.loading = 'lazy'; f.srcdoc = page;
+      const fit = () => { const w = box.clientWidth; if (w) f.style.transform = `scale(${(w - 20) / 1100})`; };
+      f.addEventListener('load', () => { box.classList.add('live'); }); box.appendChild(f); fit(); new ResizeObserver(fit).observe(box);
+    };
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '200px' }); io.observe(box); } else load();
+    return box;
+  }
+  async function pgArtifacts(root, seq) {
+    const st = { type: 'all', q: '', sort: 'updated', view: localStorage.getItem('cr.artifactsView') === 'list' ? 'list' : 'grid', find: false };
+    const wrap = el('div', 'pg-col'); root.appendChild(wrap);
+    wrap.appendChild(el('h1', 'pg-h', 'Artifacts'));
+    const bar = el('div', 'pg-bar'); wrap.appendChild(bar);
+    const pills = el('div', 'pg-pills'), tools = el('div', 'pg-tools'); bar.append(pills, tools);
+    const make = el('div', 'pg-make'); make.appendChild(el('div', 'pg-sub', 'Make something new'));
+    const tiles = el('div', 'pg-tiles'); make.appendChild(tiles);
+    for (const [label, icon, color, prompt] of PG_TILES) {
+      const t = el('button', 'pg-tile'); t.type = 'button'; t.dataset.kind = label.toLowerCase(); t.style.setProperty('--tile', color); t.innerHTML = pgIcon(PG_ICO[icon], 44) + '<span>' + label + '</span>';
+      t.addEventListener('click', () => pgNewChat(prompt)); tiles.appendChild(t);
+    }
+    wrap.appendChild(make);
+    const grid = el('div', 'pg-grid'); wrap.appendChild(grid);
+    let list = [];
+    grid.appendChild(el('div', 'pg-empty', 'Loading…'));
+    try { list = (await api('/artifacts')).artifacts; } catch (e) { grid.innerHTML = ''; grid.appendChild(el('div', 'pg-empty', e.message)); return; }
+    if (seq !== pgSeq) return;
+    const kinds = Object.keys(ART_TYPES), types = [...new Set(list.map((a) => a.type))].sort((x, y) => kinds.indexOf(x) - kinds.indexOf(y));
+    const search = el('input', 'pg-search'); search.type = 'search'; search.placeholder = 'Search artifacts'; search.setAttribute('aria-label', 'Search artifacts');
+    const bSearch = pgBtn(PG_ICO.search, 'Search'), bSort = pgBtn(PG_ICO.sort, 'Sort'), bView = pgBtn(PG_ICO.grid, 'Grid or list'), bAdd = pgBtn(PG_ICO.plus, 'New document');
+    bSearch.id = 'pg-art-search'; bSort.id = 'pg-art-sort'; bView.id = 'pg-art-view'; bAdd.id = 'pg-art-add';
+    tools.append(search, bSearch, pgAnchor(bSort), bView, bAdd);
+    const paintBar = () => {
+      pills.innerHTML = '';
+      for (const [id, label] of [['all', 'All'], ...types.map((t) => [t, ART_TYPES[t] || t])]) {
+        const p = el('button', 'pg-pill' + (st.type === id ? ' on' : ''), label); p.type = 'button'; p.dataset.type = id; p.addEventListener('click', () => { st.type = id; paintBar(); paintGrid(); }); pills.appendChild(p);
+      }
+      search.classList.toggle('open', st.find); bSearch.classList.toggle('on', st.find);
+      bView.innerHTML = pgIcon(st.view === 'grid' ? PG_ICO.list : PG_ICO.grid, 18); bView.title = st.view === 'grid' ? 'Show as a list' : 'Show as a grid';
+    };
+    const paintGrid = () => {
+      grid.innerHTML = ''; grid.classList.toggle('pg-list', st.view === 'list');
+      const q = st.q.trim().toLowerCase();
+      const rows = list.filter((a) => (st.type === 'all' || a.type === st.type) && (!q || a.title.toLowerCase().includes(q)));
+      if (st.sort === 'name') rows.sort((x, y) => x.title.localeCompare(y.title, undefined, { sensitivity: 'base' }));
+      if (!list.length) { grid.appendChild(el('div', 'pg-empty', 'Nothing made yet. Ask Claude for a page, a diagram or a document and it lands here.')); return; }
+      if (!rows.length) { grid.appendChild(el('div', 'pg-empty', 'No artifact matches.')); return; }
+      for (const a of rows) {
+        const c = el('button', 'pg-card'); c.type = 'button'; c.dataset.id = a.id; c.dataset.type = a.type;
+        c.appendChild(pgPreview(a));
+        const foot = el('div', 'pg-card-foot'), txt = el('div', 'pg-card-txt');
+        const title = el('div', 'pg-card-title', a.title); title.dir = 'auto'; txt.appendChild(title);
+        txt.appendChild(el('div', 'pg-card-sub', (ART_TYPES[a.type] || a.type) + ' · ' + pgDate(a.updated)));
+        foot.appendChild(txt);
+        if (a.shared) { const g = el('span', 'pg-card-globe'); g.title = 'Has a public link'; g.innerHTML = pgIcon(PG_ICO.globe, 16); foot.appendChild(g); }
+        c.appendChild(foot);
+        c.addEventListener('click', () => phOpenArtifact(a)); // the session's own panel, the way the phone's list opens one
+        grid.appendChild(c);
+      }
+    };
+    bSearch.addEventListener('click', () => { st.find = !st.find; if (!st.find) { st.q = ''; search.value = ''; paintGrid(); } paintBar(); if (st.find) search.focus(); });
+    search.addEventListener('input', () => { st.q = search.value; paintGrid(); });
+    bSort.addEventListener('click', () => pgPop(bSort, (m, close) => { for (const [id, label] of [['updated', 'Recently updated'], ['name', 'Name']]) m.appendChild(item(label, '', st.sort === id, () => { st.sort = id; close(); paintGrid(); })); }));
+    bView.addEventListener('click', () => { st.view = st.view === 'grid' ? 'list' : 'grid'; try { localStorage.setItem('cr.artifactsView', st.view); } catch {} paintBar(); paintGrid(); });
+    bAdd.addEventListener('click', () => pgNewChat(PG_TILES[0][3]));
+    paintBar(); paintGrid();
+  }
+
+  // ----- Plugins
+  const PG_PER = 6;
+  async function pgPlugins(root, seq) {
+    const st = { seg: 'all', q: '', enabledOnly: false, all: false, found: false };
+    const wrap = el('div', 'pg-col'); root.appendChild(wrap);
+    const head = el('div', 'pg-headrow'); head.appendChild(el('h1', 'pg-h', 'Plugins'));
+    const bMore = pgBtn(PG_ICO.more, 'More'); bMore.id = 'pg-plug-more'; head.appendChild(pgAnchor(bMore)); wrap.appendChild(head);
+    const bar = el('div', 'pg-bar pg-bar-plug'); wrap.appendChild(bar);
+    const sw = el('label', 'pg-searchbox'); sw.innerHTML = pgIcon(PG_ICO.search, 16);
+    const q = el('input'); q.type = 'search'; q.placeholder = 'Search'; q.id = 'pg-plug-q'; q.setAttribute('aria-label', 'Search plugins'); sw.appendChild(q);
+    const segs = el('div', 'pg-seg'); segs.setAttribute('role', 'tablist');
+    const bFilter = pgBtn(PG_ICO.filter, 'Filter'); bFilter.id = 'pg-plug-filter';
+    const bAdd = el('button', 'pg-add'); bAdd.type = 'button'; bAdd.id = 'pg-plug-add'; bAdd.innerHTML = 'Add ' + pgIcon(PG_ICO.chev, 14);
+    bar.append(sw, segs, pgAnchor(bFilter), pgAnchor(bAdd));
+    const body = el('div', 'pg-body'); wrap.appendChild(body);
+    body.appendChild(el('div', 'pg-empty', 'Loading…'));
+    let data;
+    try { data = await api('/connectors?cwd=' + encodeURIComponent(state.cwd || '') + '&sessionId=' + encodeURIComponent(state.current || '')); }
+    catch (e) { body.innerHTML = ''; body.appendChild(el('div', 'pg-empty', e.message)); return; }
+    if (seq !== pgSeq) return;
+    // One list out of three kinds of thing: what is switched on or sits on disk for this computer.
+    const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    const items = [];
+    for (const c of data.connectors || []) {
+      const web = c.type === 'http' || c.type === 'sse';
+      items.push({ kind: 'connector', name: c.name, key: 'c:' + c.name, enabled: c.builtin ? true : c.enabled, builtin: !!c.builtin, status: c.status, c,
+        badges: c.builtin ? ['Included'] : [], sub: c.builtin ? 'Connector · By Claude Anywhere' : web ? 'Connector' + (host(c.target) ? ' · ' + host(c.target) : '') : 'Local MCP server' });
+    }
+    for (const p of data.plugins || []) items.push({ kind: 'plugin', name: p.name, key: 'p:' + p.id, enabled: p.enabled, p, badges: [], sub: 'Plugin · By ' + p.marketplace, desc: p.description });
+    for (const s of data.skills || []) items.push({ kind: 'skill', name: s.name, key: 's:' + s.name + s.source, enabled: true, badges: ['Installed locally'], sub: 'Skill' + (s.source ? ' · ' + s.source : ''), desc: s.description });
+    const inSeg = (i) => st.seg === 'all' || (st.seg === 'skills' ? i.kind === 'skill' : i.kind !== 'skill');
+    const hit = (i) => { const t = st.q.trim().toLowerCase(); return !t || (i.name + ' ' + i.sub + ' ' + (i.desc || '')).toLowerCase().includes(t); };
+    const toggle = async (i, on) => {
+      try { await api(i.kind === 'plugin' ? '/plugins/' + encodeURIComponent(i.p.id) : '/connectors/' + encodeURIComponent(i.name), { method: 'POST', body: JSON.stringify({ enabled: on, sessionId: state.current }) }); i.enabled = on; if (i.kind === 'connector') i.c.enabled = on; if (i.kind === 'plugin') i.p.enabled = on; }
+      catch (e) { toast(e.message); }
+      paintBody();
+    };
+    const glyph = (i) => { const g = el('span', 'pg-glyph ' + i.kind); g.innerHTML = pgIcon(i.kind === 'skill' ? PG_ICO.skill : PG_ICO.plug, 20); return g; };
+    const row = (i) => {
+      const r = el('div', 'pg-row' + (i.enabled ? '' : ' off')); r.dataset.key = i.key; r.dataset.kind = i.kind;
+      r.appendChild(glyph(i));
+      const info = el('div', 'pg-info'), nm = el('div', 'pg-name'); const n = el('span', 'pg-name-t', i.name); n.dir = 'auto'; nm.appendChild(n);
+      for (const b of i.badges) nm.appendChild(el('span', 'pg-badge', b));
+      if (i.status) nm.appendChild(el('span', 'pg-badge ' + i.status, STATUS_WORD[i.status] || i.status));
+      if (!i.enabled && i.kind !== 'plugin') nm.appendChild(el('span', 'pg-badge', 'Off'));
+      info.appendChild(nm); info.appendChild(el('div', 'pg-line', i.sub)); r.appendChild(info);
+      if (i.kind === 'plugin' && !i.enabled) { const on = el('button', 'pg-turn-on', 'Turn on'); on.type = 'button'; on.addEventListener('click', () => toggle(i, true)); r.appendChild(on); }
+      const more = pgBtn(PG_ICO.more, 'Actions for ' + i.name, 'pg-row-more');
+      more.addEventListener('click', () => pgPop(more, (m, close) => {
+        if (!i.builtin && i.kind !== 'skill') m.appendChild(item(i.enabled ? 'Turn off' : 'Turn on', 'Applies to the next turn', false, () => { close(); toggle(i, !i.enabled); }));
+        m.appendChild(item('Open Settings', '', false, () => { close(); openSettings('connectors'); }));
+        if (!i.builtin) m.appendChild(item('Ask Claude to remove it', '', false, () => { close(); pgNewChat(`Remove the ${i.kind === 'plugin' ? 'plugin' : i.kind === 'skill' ? 'skill' : 'MCP server'} "${i.name}" from my Claude Code setup.`); }));
+      }));
+      r.appendChild(pgAnchor(more)); r.lastChild.classList.add('pg-row-anchor');
+      return r;
+    };
+    // A section of rows: the first PG_PER, then "Google Sheets, Figma and 9 more" which opens the rest.
+    const section = (title, rows, key, hint) => {
+      if (!rows.length) return;
+      const s = el('section', 'pg-sec'); s.dataset.sec = key;
+      const h = el('div', 'pg-sec-head'); h.appendChild(el('h2', 'pg-sec-t', title));
+      const searching = !!st.q.trim(), open = st.all || searching || (key === 'avail' && st.found);
+      const shown = open ? rows : rows.slice(0, PG_PER);
+      if (rows.length > PG_PER && !searching) { const all = el('button', 'pg-link', open ? 'Show less' : 'Show all →'); all.type = 'button'; all.id = 'pg-' + key + '-all'; all.addEventListener('click', () => { if (key === 'avail') st.found = !open; else st.all = !open; paintBody(); }); h.appendChild(all); }
+      s.appendChild(h);
+      if (hint) s.appendChild(el('div', 'pg-hint', hint));
+      const box = el('div', 'pg-rows'); for (const i of shown) box.appendChild(row(i)); s.appendChild(box);
+      const rest = rows.length - shown.length;
+      if (rest > 0) {
+        const names = rows.slice(PG_PER, PG_PER + 2).map((x) => x.name);
+        const more = el('button', 'pg-rest', names.join(', ') + (rest > 2 ? ` and ${rest - 2} more` : '')); more.type = 'button';
+        more.addEventListener('click', () => { if (key === 'avail') st.found = true; else st.all = true; paintBody(); }); s.appendChild(more);
+      }
+      body.appendChild(s);
+    };
+    const paintSegs = () => {
+      segs.innerHTML = '';
+      for (const [id, label] of [['all', 'All'], ['connectors', 'Connectors'], ['skills', 'Skills']]) { const b = el('button', st.seg === id ? 'on' : '', label); b.type = 'button'; b.dataset.seg = id; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(st.seg === id)); b.addEventListener('click', () => { st.seg = id; paintSegs(); paintBody(); }); segs.appendChild(b); }
+      bFilter.classList.toggle('on', st.enabledOnly);
+    };
+    function paintBody() {
+      body.innerHTML = '';
+      const mine = items.filter((i) => i.kind !== 'plugin' || i.enabled), avail = items.filter((i) => i.kind === 'plugin' && !i.enabled); // read again each time: Turn on moves a row
+      const mineRows = mine.filter((i) => inSeg(i) && hit(i) && (!st.enabledOnly || i.enabled));
+      const availRows = st.enabledOnly || st.seg === 'skills' ? [] : avail.filter((i) => hit(i));
+      section('Your plugins', mineRows, 'mine');
+      section('Available in your marketplaces', availRows, 'avail');
+      if (!mineRows.length && !availRows.length) body.appendChild(el('div', 'pg-empty', st.q.trim() ? 'Nothing matches.' : 'No connectors, plugins or skills found on this computer.'));
+    }
+    q.addEventListener('input', () => { st.q = q.value; paintBody(); });
+    bFilter.addEventListener('click', () => pgPop(bFilter, (m, close) => { for (const [on, label] of [[true, 'Enabled only'], [false, 'All']]) m.appendChild(item(label, '', st.enabledOnly === on, () => { st.enabledOnly = on; close(); paintSegs(); paintBody(); })); }));
+    bMore.addEventListener('click', () => pgPop(bMore, (m, close) => {
+      const tab = document.querySelector('.set-tab[data-pane="connectors"]')?.textContent.trim() || 'Connectors';
+      m.appendChild(item('Open Settings › ' + tab, '', false, () => { close(); openSettings('connectors'); }));
+    }));
+    // The app has no form for adding a connector, a skill or a marketplace (Settings only switches what exists),
+    // so those start a chat with the request half written: Claude Code does it with its own tools.
+    bAdd.addEventListener('click', () => pgPop(bAdd, (m, close) => {
+      m.appendChild(item('Plugin from a marketplace', items.some((i) => i.kind === 'plugin' && !i.enabled) ? '' : 'None to add', false, () => { close(); st.found = true; st.seg = 'all'; st.enabledOnly = false; paintSegs(); paintBody(); body.querySelector('[data-sec="avail"]')?.scrollIntoView({ block: 'start' }); }));
+      m.appendChild(item('Marketplace', '', false, () => { close(); pgNewChat('Add the plugin marketplace '); }));
+      m.appendChild(item('Connector', '', false, () => { close(); pgNewChat('Add an MCP server connector for '); }));
+      m.appendChild(item('Skill', '', false, () => { close(); pgNewChat('Create a skill that '); }));
+    }));
+    paintSegs(); paintBody();
+  }
+
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.
   // Opening another one meanwhile must win: each open takes a number and gives up after
@@ -8876,7 +9115,7 @@
   // slow one finished last and painted its messages under the other session's name.
   let openSeq = 0;
   async function openSession(id, { jumpTo } = {}) {
-    const seq = ++openSeq;
+    const seq = ++openSeq; hidePage();
     state.current = id; state.live = null; state.tasks = []; hiddenTasks.clear(); paintTasks(); closeArtifacts(); if (changesOpen) closeChanges(); if (previewOpen) closePreview(); if (filesOpen) closeFiles(); if (terminalOpen) closeTerminal();
     paintPaneBtns(); paintRail(); restoreSplit();
     planTodos = null; planTasks.clear(); planFoldOpen = false; planStopped = false; planBoxEl?.remove(); planBoxEl = null; $('#plan-step-chip')?.classList.add('hidden'); paintPlanBox();
@@ -8951,6 +9190,7 @@
     input.focus();
   }
   function openNew() {
+    hidePage(); // New from the sidebar is a hash that may not change
     openSeq++; // a session still loading must not paint over the new-chat screen
     if (state.cwdIsChat || state.place === 'chat') { state.cwdIsChat = false; state.cwd = state.place === 'chat' ? '' : localStorage.getItem('cr.cwd') || ''; renderProjectChip(); }
     hist.id = null; hist.more = false;
@@ -9140,6 +9380,11 @@
   let cameBack = false, hadSession = false;
   window.addEventListener('popstate', () => { cameBack = true; });
   function route() {
+    // p5-b: #/artifacts and #/plugins are pages of the main area; a phone has the drawer's page and the Settings sheet for them.
+    const pm = location.hash.match(/^#\/(artifacts|plugins)$/);
+    if (pm && !phoneUI()) { cameBack = false; showPage(pm[1]); return; }
+    hidePage();
+    if (pm) { history.replaceState(null, '', '#/'); openNew(); if (pm[1] === 'artifacts') { app.classList.add('sidebar-open'); phPush('Artifacts', phArtifactsPage); } else openSettings('connectors'); cameBack = false; return; }
     // #/s/<id>/m/<uuid>: a deep link (Copy link, a chapter jump elsewhere, a pin) to one message.
     const m = location.hash.match(/^#\/s\/([0-9a-f-]{36})(?:\/m\/([0-9a-f-]{36}))?$/i);
     if (m) { openSession(m[1], { jumpTo: m[2] || null }); hadSession = true; }

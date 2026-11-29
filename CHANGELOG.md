@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone); Scheduled and the group, sort and filter menu are under More.
+### Added
+
+- **Artifacts and Plugins as pages of their own** (`#/artifacts`, `#/plugins`), drawn the way the newest
+  Claude Desktop draws them. Artifacts: type pills, search, sort, grid or list, "Make something new" tiles that
+  start a chat with the request begun, and cards with a live preview. Plugins: search, All / Connectors / Skills,
+  Enabled only, an Add menu, and rows for connectors, plugins and skills with a menu each. A phone keeps the drawer's
+  Artifacts list and the Settings sheet.
 
 ## [0.15.3] — 2026-11-29
 
