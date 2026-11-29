@@ -37,15 +37,15 @@ function makeToolSession(configDir, cwd, id) {
   };
   const say = (text) => L.push({ type: 'assistant', uuid: id.slice(0, 30) + String(++n).padStart(6, '0'), timestamp: at(300 - n), cwd, message: { id: 'msg_' + n, role: 'assistant', model: 'claude-haiku-4-5-20251001', content: [{ type: 'text', text }] } });
   L[0] = null; L.length = 0;
-  user('Schedule the three videos for this week.');
-  tool('Bash', { command: 'node schedule.js hellokitty --at tue', description: 'Schedule the Hello Kitty video for Tuesday' }, 'scheduled hellokitty for Tue 18:00');
-  tool('mcp__higgsfield__javascript_tool', { code: 'jobs.list()' }, '[3 jobs]');
-  tool('mcp__higgsfield__jobs_wait', { id: 'j1' }, 'done');
-  tool('Bash', { command: 'node mark.js --all', description: 'Mark the three videos as scheduled in the sheet' }, 'ok');
-  say('All three are scheduled:\n\n1. **stocking** on Monday\n2. **Hello Kitty** on Tuesday\n3. **veil** on Wednesday\n\nThe originals are in `videos/`.');
-  user('Check the caption file too.');
-  tool('Read', { file_path: path.join(cwd, 'captions.md') }, '# captions');
-  say('The captions are fine.');
+  user('Plan the three garden beds for this week.');
+  tool('Bash', { command: 'node plan.js basil --bed 2', description: 'Plan the basil bed for Tuesday' }, 'planned basil for Tue 18:00');
+  tool('mcp__example__lookup', { query: 'frost dates' }, '[3 dates]');
+  tool('mcp__example__wait_for_job', { id: 'j1' }, 'done');
+  tool('Bash', { command: 'node mark.js --all', description: 'Mark the three beds as planned in the sheet' }, 'ok');
+  say('All three are planned:\n\n1. **tomatoes** on Monday\n2. **basil** on Tuesday\n3. **beans** on Wednesday\n\nThe notes are in `beds/`.');
+  user('Check the seed list too.');
+  tool('Read', { file_path: path.join(cwd, 'seeds.md') }, '# seeds');
+  say('The seed list is fine.');
   const file = path.join(dir, id + '.jsonl');
   fs.writeFileSync(file, L.map((l) => JSON.stringify(l)).join('\n') + '\n');
   const then = new Date(Date.now() - 10 * 60 * 1000); fs.utimesSync(file, then, then);
@@ -68,7 +68,7 @@ const LIMITS = () => ({
 async function main() {
   const fx = await import(pathToFileURL(path.join(__dirname, '..', 'fixtures', 'index.mjs')).href);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ca-ui-phonechat-'));
-  const cwd = path.join(tmp, 'ifxhappened');
+  const cwd = path.join(tmp, 'garden-site');
   fs.mkdirSync(cwd, { recursive: true });
   const api = await fx.startFakeApi();
   const app = await fx.startApp({ port: await fx.freePort(), dataDir: path.join(tmp, 'data'), configDir: path.join(tmp, 'claude'), env: fx.fakeApiEnv(api) });
@@ -96,7 +96,7 @@ async function main() {
   // it "hears" a fixed sentence as soon as it starts, the way a real engine sends its final result.
   const fakeSpeech = () => {
     window.__recStarts = 0;
-    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__recStarts++; setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'schedule the veil video' }], { isFinal: true })] }), 60); } stop() { setTimeout(() => this.onend?.(), 10); } };
+    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__recStarts++; setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'water the basil bed' }], { isFinal: true })] }), 60); } stop() { setTimeout(() => this.onend?.(), 10); } };
   };
   const visible = (page, sel) => page.isVisible(sel).catch(() => false);
   const sheetTitle = (page) => page.$eval('.ph-sheet-title', (n) => n.textContent);
@@ -116,9 +116,25 @@ async function main() {
     });
     check(`${tag}: the top bar floats over the thread`, bar.pos === 'absolute' && bar.scrollPad >= 60, JSON.stringify(bar));
     check(`${tag}: the bar's pills are glass`, /blur/.test(bar.blur), bar.blur);
-    check(`${tag}: the title pill says the project under it`, bar.meta === 'ifxhappened' && bar.metaShown);
+    check(`${tag}: the title pill says the project under it`, bar.meta === 'garden-site' && bar.metaShown);
     check(`${tag}: the usage ring shows a number`, bar.ring === '16', bar.ring);
     check(`${tag}: ☰, title, then ring · ••• · panes on one line`, bar.menu.right <= bar.title.left && bar.title.right <= bar.right.left && bar.ringBox.right <= bar.more.left + 1 && bar.more.right <= bar.panes.left + 1 && Math.abs((bar.menu.top + bar.menu.height / 2) - (bar.right.top + bar.right.height / 2)) < 2, JSON.stringify(bar));
+    // Not see-through: the pills cover what scrolls under them even where the blur does not render
+    // (headless WebKit on Windows draws none), and the first message starts below the bar.
+    const frost = await page.evaluate(() => {
+      const a = (n) => { const c = getComputedStyle(n).backgroundColor; const slash = c.match(/\/\s*([\d.]+)\s*\)$/), rgba = c.match(/^rgba\([^)]*,\s*([\d.]+)\)$/); return slash ? Number(slash[1]) : rgba ? Number(rgba[1]) : /transparent/.test(c) ? 0 : 1; };
+      const pills = ['#sidebar-open', '.topbar-title', '.topbar-right'].map((s) => document.querySelector(s));
+      const wk = getComputedStyle(pills[1]).webkitBackdropFilter;
+      document.querySelector('#scroll').scrollTop = 0;
+      const first = document.querySelector('#thread .msg').getBoundingClientRect().top, barBottom = Math.max(...pills.map((p) => p.getBoundingClientRect().bottom));
+      return { alpha: Math.min(...pills.map(a)), wk: wk === undefined ? 'n/a' : wk, first, barBottom };
+    });
+    check(`${tag}: the pills cover what scrolls under them (opaque tint, -webkit-backdrop-filter too)`, frost.alpha >= 0.99 && (frost.wk === 'n/a' || /blur/.test(frost.wk)), JSON.stringify(frost));
+    check(`${tag}: the first message starts below the bar`, frost.first >= frost.barBottom + 4, JSON.stringify(frost));
+    await wait(150);
+    await shot(page, tag + '-chat-top');
+    await page.evaluate(() => { const s = document.querySelector('#scroll'); s.scrollTop = s.scrollHeight; });
+    await wait(150);
     await shot(page, tag + '-chat');
     if (scheme === 'light') { check(`${tag}: no errors in the app`, !errors.length, errors.join(' | ')); return browser.close(); }
 
@@ -143,13 +159,13 @@ async function main() {
     check(`${tag}: a tap opens the group's sheet, titled like the group`, (await sheetTitle(page)) === 'Ran 2 commands, used 2 tools');
     check(`${tag}: ...and the group does not open in place`, !(await page.$eval('details.tool-group', (x) => x.open)));
     const rows = await page.$$eval('.ph-timeline .ph-step', (rs) => rs.map((r) => r.querySelector('.ph-row-label').textContent));
-    check(`${tag}: its four steps, in order`, rows.length === 4 && rows[0] === 'Schedule the Hello Kitty video for Tuesday' && /javascript_tool/.test(rows[1]) && rows[3] === 'Mark the three videos as scheduled in the sheet', JSON.stringify(rows));
+    check(`${tag}: its four steps, in order`, rows.length === 4 && rows[0] === 'Plan the basil bed for Tuesday' && /example: lookup/.test(rows[1]) && rows[3] === 'Mark the three beds as planned in the sheet', JSON.stringify(rows));
     const line = await page.$eval('.ph-timeline .ph-step', (r) => { const s = getComputedStyle(r, '::after'); return s.content !== 'none' && parseFloat(s.height) > 10; });
     check(`${tag}: a timeline joins the icons`, line);
     await shot(page, tag + '-steps');
     await page.click('.ph-timeline .ph-step >> nth=0');
     const det = await page.$eval('.ph-sheet-body', (n) => n.innerText);
-    check(`${tag}: a step opens its input and output in the same sheet`, /node schedule\.js hellokitty/.test(det) && /scheduled hellokitty for Tue 18:00/.test(det), det);
+    check(`${tag}: a step opens its input and output in the same sheet`, /node plan\.js basil/.test(det) && /planned basil for Tue 18:00/.test(det), det);
     await shot(page, tag + '-step');
     await page.click('.ph-sheet-x');
     check(`${tag}: ‹ goes back to the list`, (await sheetTitle(page)) === 'Ran 2 commands, used 2 tools');
@@ -158,7 +174,7 @@ async function main() {
     await page.mouse.move(h.x, h.y); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(h.x, h.y + i * 30); await page.mouse.up();
     check(`${tag}: swiping the sheet down closes it`, await sheetShut(page));
     await page.click('details.tool-group >> nth=1 >> summary'); await settle();
-    check(`${tag}: a one-step line opens straight to its detail`, (await sheetTitle(page)) === 'Read captions.md' && /# captions/.test(await page.$eval('.ph-sheet-body', (n) => n.innerText)));
+    check(`${tag}: a one-step line opens straight to its detail`, (await sheetTitle(page)) === 'Read seeds.md' && /# seeds/.test(await page.$eval('.ph-sheet-body', (n) => n.innerText)));
     await page.click('.ph-sheet-backdrop', { position: { x: 20, y: 20 } });
     check(`${tag}: a tap outside closes it`, await sheetShut(page));
 
@@ -177,7 +193,7 @@ async function main() {
     await page.mouse.move(m.x, m.y); await page.mouse.down(); await wait(700);
     check(`${tag}: holding the mic records`, await page.$eval('#dictate-btn', (b) => b.classList.contains('recording')));
     await page.mouse.up();
-    check(`${tag}: letting go puts the words in the box and stops`, await until(async () => (await page.inputValue('#input')).includes('schedule the veil video') && !(await page.$eval('#dictate-btn', (b) => b.classList.contains('recording'))), 3000), await page.inputValue('#input'));
+    check(`${tag}: letting go puts the words in the box and stops`, await until(async () => (await page.inputValue('#input')).includes('water the basil bed') && !(await page.$eval('#dictate-btn', (b) => b.classList.contains('recording'))), 3000), await page.inputValue('#input'));
     await page.fill('#input', '');
     await page.click('#dictate-btn'); await wait(150);
     const tapRec = await page.$eval('#dictate-btn', (b) => b.classList.contains('recording'));
