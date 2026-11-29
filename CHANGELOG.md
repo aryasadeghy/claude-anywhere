@@ -14,6 +14,15 @@ All notable changes to this project are documented here. The format follows
   Scheduled list, collapsible Pinned and one flat Recents (a `</>` or a chat bubble per session), the
   avatar and a floating New session. Artifacts lists what every session made (`GET /api/artifacts`);
   Settings is a full-height sheet of grouped rows that push each pane. Wide screens are unchanged.
+- **The chat on a phone looks and works like the Claude iOS app's Claude Code view.** A glass bar
+  floats over the thread: ☰, the title over its project, and a pill with the usage ring (with its
+  number), ••• and the panes. Each step is one line with an icon by kind; a tap opens a sheet with the
+  group's steps on a timeline, and each step's input and output. "··· Working… · 1 running task" opens
+  the Tasks pane. The composer is one pill (+, the box, the microphone, send / stop), and holding the
+  microphone records until you let go. + opens Add context (Photos, Camera, Add files, Permission, Model,
+  Connectors); the ring opens Usage (a forecast for the week, the weekly and 5-hour limits with their
+  resets, the context window). All of them are one bottom sheet you can swipe down. Wide windows are unchanged.
+- **Per-model weekly limits** ("Fable only") are read from the account's usage, where Claude reports them.
 - **Relaunch to update, in the title bar, on every device.** A newer release is downloaded in the
   background (resumable, size-checked, never run half-written) and a persistent button replaces the
   dismissible banner. Its popover shows both versions and the notes, and offers Relaunch now
