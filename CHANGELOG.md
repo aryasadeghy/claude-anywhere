@@ -7,29 +7,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop's sidebar list and search window.** On a desktop-width window the sidebar leads with New,
+  Search, Artifacts, Plugins and More, as Claude Desktop does, and Ctrl+K (Cmd+K) opens a search window
+  over sessions, transcripts, artifacts, projects and scheduled tasks, with Desktop's tabs and keys.
+- **Artifacts and Plugins as pages of their own** (`#/artifacts`, `#/plugins`). Artifacts: type pills,
+  search, sort, grid or list, "Make something new" tiles that start a chat with the request begun, and cards
+  with a live preview. Plugins: search, All / Connectors / Skills, Enabled only, an Add menu, and a row with a
+  menu for each connector, plugin and skill. A phone keeps the drawer's Artifacts list and the Settings sheet.
+- **The Browser as Desktop draws it.** Tabs (each a page of its own in the real browser), an empty tab that
+  says "Browse the web", an expand toggle, and a "⋯" menu with Open in browser, Copy link, Save screenshot,
+  Add screenshot to message, Viewport (Responsive, Desktop, Tablet, Phone) and Clear browsing data.
+- **The session title is a menu**: Open in, Rename, Fork, Copy link, Transcript view, Archive and Delete,
+  with their keys working while it is open.
+
+### Changed
+
+- The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone);
+  Scheduled and the group, sort and filter menu are under More. The Browser's Home, Open in browser, Phone
+  size and Capture buttons moved into its "⋯" menu. The topbar is 44px on a desktop-width window.
+
 ## [0.15.4] — 2026-11-29
+
 ### Added
 
-- Desktop sidebar leads with New, Search, Artifacts, Plugins and More, as Claude Desktop does, and Ctrl+K opens a search window over sessions, transcripts, artifacts, projects and scheduled tasks.
-
-### Changed
-
-- The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone); Scheduled and the group, sort and filter menu are under More.
-### Added
-
-- **Artifacts and Plugins as pages of their own** (`#/artifacts`, `#/plugins`), drawn the way the newest
-  Claude Desktop draws them. Artifacts: type pills, search, sort, grid or list, "Make something new" tiles that
-  start a chat with the request begun, and cards with a live preview. Plugins: search, All / Connectors / Skills,
-  Enabled only, an Add menu, and rows for connectors, plugins and skills with a menu each. A phone keeps the drawer's
-  Artifacts list and the Settings sheet.
-### Added
-
-- **The Browser as Desktop draws it.** Tabs are pills with a globe (a spinner while a page loads), the title and an x on hover; an empty tab says "Browse the web" with the URL field ready; the pane can expand over the whole main area (Esc or the button gives it back). A "⋯" menu holds Open in browser, Copy link, Save screenshot (a PNG), Add screenshot to message, Viewport (Responsive, Desktop, Tablet, Phone) and Clear browsing data, which empties the session's cookies and site data in the real browser after asking. What the current page cannot do is shown dimmed, not hidden.
-- **The session title is a menu.** Click it for Open in, Rename, Fork, Copy link, Transcript view, Archive and Delete, with their keys (R, F, C, A, D) working while it is open. The ⋮ button still has everything else.
-
-### Changed
-
-- On a desktop-width window the topbar is 44px, and the old Home, Open in browser, Phone size and Capture buttons of the Browser moved into its "⋯" menu.
+- **Chat and Code, Claude's two places.** A Chat | Code switch in the sidebar's title strip: Chat lists the
+  chats with no folder and New starts one, Code lists the sessions in a project. On a phone the drawer's
+  Chats and Code rows are the switch.
 
 ## [0.15.3] — 2026-11-29
 
