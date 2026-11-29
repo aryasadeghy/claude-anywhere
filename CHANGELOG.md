@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A chat holding a very long line opens again.** A line longer than 4 MB in a transcript (a large
+  picture, a huge tool output) sent the history reader round forever - the chat said "Loading…" on
+  every device, reload or not. It now reads further back until it finds where the line begins.
+
 ## [0.15.1] — 2026-11-29
 
 ## [0.15.0] — 2026-11-29

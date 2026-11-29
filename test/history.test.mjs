@@ -165,3 +165,23 @@ test('untracked files count as Desktop counts them: the first 200, text up to 1 
   assert.equal(g.files, 206);
   assert.equal(g.sessionAdded, 199, 'the big file is read as nothing, and the 201st file on is not read');
 });
+
+// A line longer than the 4 MB step (a large picture, a huge tool output) once sent the reader round
+// forever: the only newline in the window was the one ending it, so stepping back moved nothing.
+// A chat holding a 19 MB line said "Loading…" on every device, reload or not.
+test('a line longer than a read step does not stop the history', async () => {
+  const id = 'b16b16b1-6b16-4b16-8b16-b16b16b16b16', cwd = path.join(tmp, 'project');
+  makeSession(configDir, cwd, id);
+  const file = path.join(configDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), id + '.jsonl');
+  const at = (i) => new Date(Date.UTC(2026, 0, 2, 0, 0, i)).toISOString();
+  const line = (i, role, text) => JSON.stringify({ type: role, uuid: `${id.slice(0, 24)}${String(i).padStart(12, '0')}`, timestamp: at(i), cwd, sessionId: id, message: { role, content: [{ type: 'text', text }] } }) + '\n';
+  let s = '';
+  for (let i = 1; i <= 120; i++) s += line(i, i % 2 ? 'user' : 'assistant', `line ${i}`);
+  s += line(200, 'assistant', 'big ' + 'x'.repeat(5 << 20));
+  for (let i = 201; i <= 205; i++) s += line(i, i % 2 ? 'user' : 'assistant', `after ${i}`);
+  fs.appendFileSync(file, s);
+  const page = await Promise.race([h.historyPage(id), new Promise((r) => setTimeout(() => r('timeout'), 10000))]);
+  assert.notEqual(page, 'timeout', 'the page never came back');
+  const text = page.messages.map(textOf).join('\n');
+  assert.ok(text.includes('after 205') && text.includes('line 120'), 'the lines both sides of the long one are there');
+});
