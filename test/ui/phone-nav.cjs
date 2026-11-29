@@ -1,7 +1,8 @@
 // The phone's drawer and Settings sheet, drawn the way the Claude iOS app draws them:
-//   - the drawer: "Claude" in serif, round search and filter buttons, a nav list (Projects, Code,
-//     Artifacts, Scheduled), Pinned (collapsible) and one flat Recents with a </> or a chat bubble per
-//     session, the open one as a pill, the avatar and a floating "New session";
+//   - the drawer: "Claude" in serif, round search and filter buttons, a nav list (Chats, Projects,
+//     Artifacts, Code, Scheduled), Pinned (collapsible) and one flat Recents of the place picked -
+//     Chats or Code - with a </> or a chat bubble per session, the open one as a pill, the avatar
+//     and a floating "New session" ("New chat" in Chats);
 //   - Artifacts lists what every session made, and opening one lands in that session's panel;
 //   - Settings is a full-height sheet: account card, grouped rows, a pane pushed with a back button;
 //   - a desktop window is exactly what it was.
@@ -78,14 +79,14 @@ async function main() {
     // 1. The drawer.
     check(label + ': the header says Claude in a serif face', await page.$eval('#sidebar .wordmark', (n) => /Claude/.test(n.textContent) && /serif|Georgia|Palatino|Iowan|Times/i.test(getComputedStyle(n).fontFamily) && getComputedStyle(n).display !== 'none'));
     check(label + ': search and filter are round buttons', await page.$$eval('#search-btn, #filter-btn', (bs) => bs.length === 2 && bs.every((b) => { const r = b.getBoundingClientRect(); return Math.abs(r.width - r.height) < 1 && r.width >= 44 && getComputedStyle(b).borderRadius !== '0px'; })));
-    check(label + ': the nav lists Projects, Code, Artifacts, Scheduled', JSON.stringify(await names(page, '#ph-nav .ph-nav-item')) === JSON.stringify(['Projects', 'Code', 'Artifacts', 'Scheduled']));
+    check(label + ': the nav lists Chats, Projects, Artifacts, Code, Scheduled', JSON.stringify(await names(page, '#ph-nav .ph-nav-item')) === JSON.stringify(['Chats', 'Projects', 'Artifacts', 'Code', 'Scheduled']));
+    check(label + ': a folder session puts the drawer in Code', await page.$eval('#ph-nav [data-nav="code"]', (n) => n.classList.contains('on')));
     check(label + ': nav rows are big touch targets with an icon', await page.$$eval('#ph-nav .ph-nav-item', (ns) => ns.every((n) => n.getBoundingClientRect().height >= 48 && n.querySelector('svg') && parseFloat(getComputedStyle(n).fontSize) >= 16)));
     check(label + ': Pinned lists the pinned session', (await names(page, '.project-group:not(.ph-recents) .session-item .t')).join('|') === 'Water the herbs', (await names(page, '.project-group .session-item .t')).join('|'));
     const rec = await names(page, '.project-group.ph-recents .session-item .t');
-    check(label + ': Recents is one flat list, newest first', rec.slice(0, 3).join('|') === 'Plant the tomatoes|Greeting|Contact lens solution', rec.join('|'));
-    const kinds = await page.$$eval('.project-group.ph-recents .session-item', (ns) => ns.map((n) => [n.querySelector('.t').textContent, getComputedStyle(n, '::before').webkitMaskImage || getComputedStyle(n, '::before').maskImage]));
-    const code = kinds.find((k) => k[0] === 'Plant the tomatoes')[1], chat = kinds.find((k) => k[0] === 'Greeting')[1];
-    check(label + ': a folder session has the </> icon and a chat the bubble', code && chat && code !== chat, JSON.stringify(kinds));
+    check(label + ': Recents is one flat list of the Code sessions, newest first', rec[0] === 'Plant the tomatoes' && !rec.includes('Greeting') && !rec.includes('Contact lens solution'), rec.join('|'));
+    const icons = () => page.$$eval('.project-group.ph-recents .session-item', (ns) => ns.map((n) => [n.querySelector('.t').textContent, getComputedStyle(n, '::before').webkitMaskImage || getComputedStyle(n, '::before').maskImage]));
+    const code = (await icons()).find((k) => k[0] === 'Plant the tomatoes')[1];
     check(label + ': the open session is a pill', await page.$eval('.session-item.active', (n) => { const c = getComputedStyle(n); return c.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(c.borderRadius) >= 14; }));
     check(label + ': rows are 17px', await page.$eval('.session-item', (n) => parseFloat(getComputedStyle(n).fontSize) >= 16.5));
     const pill = await page.$eval('#ph-new', (n) => { const r = n.getBoundingClientRect(); return { text: n.textContent.trim(), h: r.height, bottom: window.innerHeight - r.bottom, round: parseFloat(getComputedStyle(n).borderRadius) }; });
@@ -125,10 +126,15 @@ async function main() {
     await page.click('#ph-page .ph-page-head .ph-round');
     check(label + ': ...and out to the drawer', await page.isVisible('#ph-nav'));
 
-    // 5. Code lists folder sessions only; Scheduled opens the routines page.
+    // 5. Chats lists the chats with no folder, Code the sessions with one; Scheduled opens the routines page.
+    await page.click('#ph-nav [data-nav="chat"]');
+    check(label + ': Chats lists the chats only', await until(async () => (await names(page, '.project-group.ph-recents .session-item .t')).join('|') === 'Greeting|Contact lens solution'), (await names(page, '.project-group.ph-recents .session-item .t')).join('|'));
+    check(label + ': ...marked as the place picked, with "New chat" below', await page.$eval('#ph-nav [data-nav="chat"]', (n) => n.classList.contains('on')) && (await page.$eval('#ph-new', (n) => n.textContent.trim())) === 'New chat');
+    const chat = (await icons()).find((k) => k[0] === 'Greeting')[1];
+    check(label + ': a folder session has the </> icon and a chat the bubble', code && chat && code !== chat, code + ' / ' + chat);
+    await shot('chats');
     await page.click('#ph-nav [data-nav="code"]');
-    check(label + ': Code is the sessions with a folder', await until(async () => (await names(page, '#ph-page .session-item .t')).sort().join('|') === 'Plant the tomatoes|Water the herbs'));
-    await page.click('#ph-page .ph-page-head .ph-round');
+    check(label + ': Code is the sessions with a folder again', await until(async () => (await names(page, '.project-group.ph-recents .session-item .t')).sort().join('|') === 'Plant the tomatoes|Water the herbs'));
     await page.click('#ph-nav [data-nav="scheduled"]');
     check(label + ': Scheduled opens the routines page', await page.isVisible('#scheduled-modal #sch-list-view'));
     await page.click('#sch-close');

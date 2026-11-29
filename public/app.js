@@ -1151,6 +1151,29 @@
   state.order = { projects: [], sessions: {}, pinned: [] };
   // "No folder" chats each have a folder of their own (named by id); they group as one, Chats.
   const groupKey = (s) => (s.chat ? '__chats' : (s.cwd || s.project || 'Other').replace(/[\\/]+$/, '').toLowerCase());
+  // ---------- Chat and Code, Claude's two places ----------
+  // A chat with no folder belongs to Chat, a session in a project to Code; the sidebar lists one
+  // place at a time and New starts the kind of session the place is for. Opening a session moves
+  // to its place, so the list beside it is always the one it is in.
+  state.place = localStorage.getItem('cr.place') === 'chat' ? 'chat' : 'code';
+  const inPlace = (s) => (s.chat ? 'chat' : 'code') === state.place;
+  function setPlace(mode, { fromSession } = {}) {
+    mode = mode === 'chat' ? 'chat' : 'code';
+    const changed = mode !== state.place; state.place = mode;
+    try { localStorage.setItem('cr.place', mode); } catch {}
+    paintPlace();
+    if (!changed) return;
+    renderSessions();
+    if (!fromSession && !state.current) openNew(); // the new-session page is the place's own
+  }
+  function paintPlace() {
+    const chat = state.place === 'chat';
+    app.classList.toggle('place-chat', chat);
+    for (const b of document.querySelectorAll('[data-place]')) { const on = b.dataset.place === state.place; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    $('#new-chat-label').textContent = chat ? 'New chat' : 'New session';
+    const pn = document.querySelector('#ph-new span'); if (pn) pn.textContent = chat ? 'New chat' : 'New session';
+  }
+  for (const b of document.querySelectorAll('#place-switch [data-place]')) b.addEventListener('click', () => { const m = b.dataset.place; if (m === state.place && !state.current) return; setPlace(m); if (state.current) location.hash = '#/'; });
   function applyOrder() {
     const o = state.order; let changed = false;
     const groups = new Map();
@@ -1508,7 +1531,9 @@
     applyOrder();
     const list = $('#session-list'); const scrolled = list.scrollTop; list.innerHTML = '';
     renderSectionGroups(list); // user sections (lib/sessions-net.mjs) sit above Pinned, like Desktop's own
-    const pinned = byOrder(state.sessions.filter((s) => s.pinned), state.order.pinned, (s) => s.id);
+    const q0 = (state.search || '').trim();
+    const shown = q0 ? state.sessions : state.sessions.filter(inPlace);
+    const pinned = byOrder(shown.filter((s) => s.pinned), state.order.pinned, (s) => s.id);
     if (pinned.length) {
       const g = el('details', 'project-group'); g.open = !collapsed.has('__pinned');
       const sm = el('summary'); sm.innerHTML = CHEV_SVG; sm.appendChild(el('span', null, 'Pinned')); sm.appendChild(el('span', 'cnt', String(pinned.length))); g.appendChild(sm);
@@ -1523,7 +1548,7 @@
     const byNone = phoneFlat || state.view.group === 'none';
     const manual = manualOrder();
     const groups = new Map();
-    for (const s of state.sessions) {
+    for (const s of shown) {
       if (q && !(s.title + ' ' + s.project + ' ' + s.branch).toLowerCase().includes(q) && !hits.has(s.id)) continue;
       // "None" groups by nothing at all: one heading, Desktop's own "Recents" (Pinned is above).
       const k = byNone ? 'Recents' : byProject ? groupKey(s) : state.view.group === 'date' ? dateBucket(s.lastModified) : stateBucket(s);
@@ -1577,7 +1602,7 @@
       g.addEventListener('toggle', () => { if (!q) rememberCollapsed(memo, !g.open); });
       list.appendChild(g);
     }
-    if (!state.sessions.length) list.appendChild(el('div', 'muted small pad', 'No sessions yet.'));
+    if (!shown.length && !q) list.appendChild(el('div', 'muted small pad', state.place === 'chat' ? 'No chats yet.' : 'No sessions yet.'));
     if (q && !groups.size) list.appendChild(el('div', 'muted small pad', searchingInside ? 'Nothing found in any transcript.' : 'No sessions match.'));
     if (!q && state.sessions.length >= state.sessionsLimit) {
       const more = el('button', 'link-btn small load-more', 'Load more'); more.type = 'button';
@@ -7765,7 +7790,7 @@
         subscribe(state.current, { fromTurn: true }); // the turn from its prompt - this bubble, found by its id
       } else {
         const startedFolder = state.cwd, envId = state.envPending;
-        const r = await api('/sessions', { method: 'POST', body: JSON.stringify({ ...body, cwd: state.cwd || '~', environmentId: envId || undefined, ...turnOptions() }) });
+        const r = await api('/sessions', { method: 'POST', body: JSON.stringify({ ...body, cwd: state.place === 'chat' ? '~' : state.cwd || '~', environmentId: envId || undefined, ...turnOptions() }) });
         state.current = r.sessionId; state.envPending = null;
         history.replaceState(null, '', '#/s/' + r.sessionId);
         app.classList.remove('new');
@@ -8711,7 +8736,7 @@
       $('#chat-meta').title = [info.cwd, info.branch && 'Branch: ' + info.branch].filter(Boolean).join('\n');
       // A chat's own folder is where it works (the Files panel, the Browser, relative paths), but
       // it is not a folder to start the next session in: New goes back to what was picked.
-      state.cwd = info.cwd || state.cwd; state.cwdIsChat = !!info.chat; renderProjectChip(); pvFollow(); $('#project-btn').classList.add('locked');
+      state.cwd = info.cwd || state.cwd; state.cwdIsChat = !!info.chat; setPlace(info.chat ? 'chat' : 'code', { fromSession: true }); renderProjectChip(); pvFollow(); $('#project-btn').classList.add('locked');
       await chaptersReady; if (seq !== openSeq) return;
       renderHistory(messages);
       paintHistoryTop();
@@ -8751,7 +8776,7 @@
   }
   function openNew() {
     openSeq++; // a session still loading must not paint over the new-chat screen
-    if (state.cwdIsChat) { state.cwdIsChat = false; state.cwd = localStorage.getItem('cr.cwd') || ''; renderProjectChip(); }
+    if (state.cwdIsChat || state.place === 'chat') { state.cwdIsChat = false; state.cwd = state.place === 'chat' ? '' : localStorage.getItem('cr.cwd') || ''; renderProjectChip(); }
     hist.id = null; hist.more = false;
     chapters = []; registeredChapters.clear();
     planTodos = null; planTasks.clear(); planFoldOpen = false; planStopped = false; planBoxEl?.remove(); planBoxEl = null; $('#plan-step-chip')?.classList.add('hidden'); paintPlanBox();
@@ -8762,13 +8787,13 @@
     if (state.es) { state.es.close(); state.es = null; }
     app.classList.remove('sidebar-open');
     thread.innerHTML = ''; empty.classList.add('show'); app.classList.add('new');
-    $('#chat-title').textContent = 'New session'; $('#chat-meta').textContent = '';
+    $('#chat-title').textContent = state.place === 'chat' ? 'New chat' : 'New session'; $('#chat-meta').textContent = '';
     restoreDeviceDefaults();
     $('#project-btn').classList.remove('locked'); renderProjectChip();
     setRunning(false); setElsewhere(false); renderSessions(); updatePinButton(); restoreDraft(null);
     $('#session-bar').classList.add('hidden'); $('#new-bar').classList.remove('hidden'); $('#session-menu-btn').classList.add('hidden'); usage.context = null; paintUsage();
     heldQueue.classList.add('hidden'); heldList.innerHTML = '';
-    input.placeholder = 'Describe a task or ask a question';
+    input.placeholder = state.place === 'chat' ? 'How can I help you today?' : 'Describe a task or ask a question';
     const h = new Date().getHours();
     $('#greeting-text').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (state.userName ? ', ' + state.userName : '');
     input.focus();
@@ -8859,13 +8884,16 @@
     if (state.current !== a.sid) { location.hash = '#/s/' + a.sid; for (let i = 0; i < 60 && state.current !== a.sid; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 400)); }
     openArtifacts(a.id);
   }
+  // Chats and Code are not pages: they pick the place, and the Recents under them follow it.
+  const phPlace = (m) => () => { setPlace(m); phSidebar.querySelector('.sidebar-section')?.scrollIntoView({ block: 'nearest' }); };
   for (const [key, label, run] of [
+    ['chat', 'Chats', phPlace('chat')],
     ['projects', 'Projects', () => phPush('Projects', phProjectsPage)],
-    ['code', 'Code', () => phPush('Code', (b) => phSessionsPage(b, phLive().filter((s) => !s.chat), 'No sessions in a folder yet.'))],
     ['artifacts', 'Artifacts', () => phPush('Artifacts', phArtifactsPage)],
+    ['code', 'Code', phPlace('code')],
     ['scheduled', 'Scheduled', () => openScheduled()],
   ]) {
-    const b = el('button', 'ph-nav-item'); b.type = 'button'; b.dataset.nav = key; b.innerHTML = PH_ICO[key] + '<span>' + label + '</span>';
+    const b = el('button', 'ph-nav-item'); b.type = 'button'; b.dataset.nav = key; if (key === 'chat' || key === 'code') b.dataset.place = key; b.innerHTML = PH_ICO[key] + '<span>' + label + '</span>';
     b.addEventListener('click', run); phNav.appendChild(b);
   }
   $('#filter-menu').after(phNav);
@@ -8875,6 +8903,7 @@
   const phNew = el('button', 'ph-new'); phNew.type = 'button'; phNew.id = 'ph-new'; phNew.innerHTML = PH_ICO.plus + '<span>New session</span>';
   phNew.addEventListener('click', () => { phClosePages(); if (location.hash === '#/' || location.hash === '') { app.classList.remove('sidebar-open'); openNew(); } else { location.hash = '#/'; window.addEventListener('hashchange', () => setTimeout(() => app.classList.remove('sidebar-open'), 0), { once: true }); } }); // route() reopens the drawer after a Back; this is not one
   phSidebar.querySelector('.sidebar-bottom').appendChild(phNew);
+  paintPlace();
   // The avatar is the way into Settings here; the menu it opens on a desktop has no room on a phone.
   $('#account-btn').addEventListener('click', (e) => { if (!phoneUI()) return; e.stopImmediatePropagation(); app.classList.remove('sidebar-open'); openSettings('home'); }, true);
   window.matchMedia('(max-width: 860px)').addEventListener?.('change', () => { phClosePages(); renderSessions(); });

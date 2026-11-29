@@ -1923,3 +1923,17 @@ html.embed .main { border-inline-start: 0; }
   .sidebar .session-item .dot { position: static; order: 2; margin-inline-start: 10px; }
   .sidebar .session-item .t { flex: 1; min-width: 0; }
 }
+
+/* ---------- v93: Chat and Code, Claude's two places ---------- */
+/* Two icon buttons in the title strip beside back and forward, as in Claude Desktop's own window. */
+.place-switch { display: flex; gap: 2px; margin-inline-start: auto; padding: 2px; border-radius: 9px; background: var(--bg-3); }
+.place-switch button { display: grid; place-items: center; width: 32px; height: 26px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); cursor: pointer; }
+.place-switch button:hover { color: var(--ink); }
+.place-switch button.on { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+/* A chat has no folder, branch or computer to pick: the row of chips under the box is Code's. */
+.app.place-chat.new #new-bar { display: none !important; }
+@media (max-width: 860px) {
+  /* The drawer has Chats and Code in its own list, the way the iOS app does. */
+  .sidebar .place-switch { display: none; }
+  .ph-nav-item.on { background: var(--bg-3); font-weight: 600; }
+}
