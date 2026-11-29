@@ -136,3 +136,12 @@ test('download: a short file is never given the real name', async () => {
   assert.equal(fs.existsSync(path.join(dir, 'x-setup.exe.part')), true);
   s.close();
 });
+
+// Every release bumps the version inside src-tauri; that alone must not ask for a window download.
+test('the window counts as changed only for more than its version line', async () => {
+  const { shellDiff } = await import('../lib/update.mjs');
+  const f = (filename, patch) => ({ filename, patch });
+  assert.equal(shellDiff([f('src-tauri/tauri.conf.json', '@@ -3 +3 @@\n-  "version": "0.15.1",\n+  "version": "0.15.2",'), f('src-tauri/Cargo.toml', '@@\n-version = "0.15.1"\n+version = "0.15.2"'), f('public/app.js', '+x')]), false);
+  assert.equal(shellDiff([f('src-tauri/src/lib.rs', '@@\n+fn quit_install() {}')]), true);
+  assert.equal(shellDiff([f('src-tauri/icons/icon.png')]), true, 'no patch shown (binary, or too big) counts as a change');
+});

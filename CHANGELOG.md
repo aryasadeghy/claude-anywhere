@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **No download prompt for a window that did not change.** Every release bumps the version inside the
+  window program, so a computer whose code updated itself still showed "Download" for an identical
+  window. The app now asks GitHub what changed in the window program between the two versions and
+  offers the download only when something besides the version number did.
+
 ## [0.15.2] — 2026-11-29
 
 ### Fixed
