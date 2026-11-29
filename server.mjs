@@ -476,10 +476,17 @@ const shape = (s, pinned) => ({
 // The "/" menu's Claude Code half: a live run answers for itself (its own process already
 // knows, and commands_changed keeps it current); a resting session or the folder chosen for a
 // new one goes through lib/commands.mjs's per-folder cache instead.
+// A control request to a Claude Code at work can wait a long time for its answer: in a long turn the
+// Context card, the Connectors list and the / menu each sat there, a browser keeps six requests to
+// one server at a time, and with those six held the busy chat's history never got through - the
+// page said "Loading…" until the turn ended, reload or not. A page request waits this long, then
+// takes what the app already knows.
+const LIVE_ASK_MS = 2500;
+const askLive = (p, ms = LIVE_ASK_MS) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('Claude Code did not answer in time')), ms))]);
 app.get('/api/commands', async (req, res) => {
   const run = runs.get(String(req.query.sessionId || ''));
   if (run && !run.done && run.query) {
-    try { return res.json({ commands: await run.query.supportedCommands(), from: 'live' }); } catch {}
+    try { return res.json({ commands: await askLive(run.query.supportedCommands()), from: 'live' }); } catch {}
   }
   const cwd = String(req.query.cwd || '');
   if (!cwd) return res.json({ commands: [], from: 'none' });
@@ -1127,7 +1134,7 @@ app.post('/api/sessions/:id/pr/auto-merge', async (req, res) => {
 app.get('/api/sessions/:id/context', async (req, res) => {
   const run = runs.get(req.params.id);
   if (run && !run.done && run.query) {
-    try { return res.json(await run.query.getContextUsage({ detail: 'full' })); } catch {}
+    try { return res.json(await askLive(run.query.getContextUsage({ detail: 'full' }))); } catch {}
   }
   const c = contextBySession.get(req.params.id);
   res.json(c ? { categories: [], totalTokens: c.totalTokens, maxTokens: c.maxTokens, rawMaxTokens: c.maxTokens, summaryOnly: true } : { categories: [], totalTokens: 0, maxTokens: 0, rawMaxTokens: 0 });
@@ -1136,7 +1143,7 @@ app.get('/api/sessions/:id/context', async (req, res) => {
 app.post('/api/sessions/:id/mcp/:name/reconnect', async (req, res) => {
   const run = runs.get(req.params.id);
   if (!run || run.done || !run.query) return res.status(400).json({ error: "This session has no live Claude Code to reconnect it in." });
-  try { await run.query.reconnectMcpServer(req.params.name); res.json({ ok: true }); }
+  try { await askLive(run.query.reconnectMcpServer(req.params.name), 20000); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/sessions/:id/outputs', (req, res) => res.json({ outputs: sessionOutputs(req.params.id) }));
@@ -1362,7 +1369,7 @@ app.get('/api/connectors', async (req, res) => {
   const cwd = String(req.query.cwd || ''); const sessionId = String(req.query.sessionId || '');
   const connectors = listConnectors(cwd);
   const run = runs.get(sessionId);
-  if (run && !run.done && run.query) { try { for (const s of await run.query.mcpServerStatus()) { const c = connectors.find((x) => x.name === s.name); if (c) { c.status = s.status; c.tools = (s.tools || []).length; c.error = s.error; } } } catch {} }
+  if (run && !run.done && run.query) { try { for (const s of await askLive(run.query.mcpServerStatus())) { const c = connectors.find((x) => x.name === s.name); if (c) { c.status = s.status; c.tools = (s.tools || []).length; c.error = s.error; } } } catch {} }
   res.json({ connectors, plugins: listPlugins(), skills: listSkills(cwd) });
 });
 app.post('/api/connectors/:name', async (req, res) => {
@@ -1371,7 +1378,7 @@ app.post('/api/connectors/:name', async (req, res) => {
   if (enabled) set.delete(name); else set.add(name);
   p.disabledMcp = [...set]; writePrefs(p);
   const run = runs.get(String(req.body?.sessionId || ''));
-  if (run && !run.done && run.query) { try { await run.query.toggleMcpServer(name, enabled); } catch (e) { return res.json({ enabled, note: 'Applies to the next turn: ' + e.message }); } }
+  if (run && !run.done && run.query) { try { await askLive(run.query.toggleMcpServer(name, enabled), 20000); } catch (e) { return res.json({ enabled, note: 'Applies to the next turn: ' + e.message }); } }
   res.json({ enabled });
 });
 // Plugins are switched in Claude Code's own settings file, exactly what `/plugin` does.

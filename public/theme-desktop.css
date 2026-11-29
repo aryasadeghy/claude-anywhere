@@ -1909,3 +1909,17 @@ html.embed .main { border-inline-start: 0; }
 }
 @keyframes ph-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 @keyframes ph-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 0%, transparent); } }
+
+/* ---------- v92: the phone drawer's footer stays at the bottom, and right-to-left titles sit by their icon ---------- */
+@media (max-width: 860px) {
+  /* The drawer itself is what scrolls, so an absolute footer rode up with the list and covered a
+     row in the middle of it: sticky keeps it at the bottom of what is on screen. */
+  .sidebar .sidebar-bottom { position: sticky; bottom: 0; margin-top: auto; }
+  .sidebar .sidebar-section { padding-bottom: 24px; }
+  /* A Persian title read from the right edge, far from its icon; the iOS app starts every title
+     beside the icon and lets the text run in its own direction. */
+  .sidebar .session-item .t { text-align: left; }
+  /* The unread/working dot sat on the first letter of the title: it goes to the end of the row instead. */
+  .sidebar .session-item .dot { position: static; order: 2; margin-inline-start: 10px; }
+  .sidebar .session-item .t { flex: 1; min-width: 0; }
+}
