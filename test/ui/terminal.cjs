@@ -128,7 +128,7 @@ async function main() {
 
   // 8. Found from the command palette and the session menu too.
   await page.click('#term-close');
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Control+Shift+P'); // Ctrl+K is the search window now, as in Desktop
   await page.fill('#palette-input', 'terminal');
   check('the command palette lists Terminal', await until(() => page.isVisible('.palette-item:has-text("Terminal")'), 3000));
   await page.keyboard.press('Escape');

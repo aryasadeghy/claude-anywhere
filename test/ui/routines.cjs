@@ -41,8 +41,8 @@ async function main() {
 
   const { browser, page, errors } = await open(chromium, { viewport: { width: 1380, height: 860 } });
 
-  // 1. The sidebar button opens the Scheduled modal, empty at first.
-  await page.click('#scheduled-btn');
+  // 1. Scheduled, under the sidebar's More, opens the Scheduled modal, empty at first.
+  await page.click('.side-row[data-row="more"]'); await page.click('#more-menu >> text=Scheduled');
   check('the Scheduled modal opens', await until(() => page.isVisible('#scheduled-modal:not(.hidden)'), 5000));
   check('it starts with no scheduled tasks', await until(() => page.innerText('#sch-list').then((t) => /No scheduled tasks/.test(t)), 5000));
 
@@ -67,7 +67,7 @@ async function main() {
   check('the run shows up as a new session in the sidebar', await until(async () => (await page.$$('.session-item')).length > before, 10000));
 
   // 4. Turning it off, then deleting it.
-  await page.click('#scheduled-btn');
+  await page.click('.side-row[data-row="more"]'); await page.click('#more-menu >> text=Scheduled');
   await page.click('.sch-card-row .toggle');
   check('turning the switch off marks the card off', await until(() => page.isVisible('.sch-card-row.off'), 5000));
   page.once('dialog', (d) => d.accept());
