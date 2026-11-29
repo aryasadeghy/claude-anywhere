@@ -139,7 +139,13 @@ async function main() {
   await Promise.race([app.stop(), wait(5000)]);
 
   // 4. Running from a git checkout that is not on main: the button is there, and the reason is plain.
-  const co = await fx.startApp({ port: await fx.freePort(), dataDir: path.join(tmp, 'data2'), configDir: path.join(tmp, 'claude'), env });
+  // A checkout of the test's own, on a branch: the folder CI runs in is off main only on a pull
+  // request, and this check failed on main itself after every merge.
+  const repo = path.join(tmp, 'checkout');
+  fs.mkdirSync(repo, { recursive: true });
+  const git = (...a) => require('child_process').execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
+  git('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'README.md'), 'x\n'); git('add', '.'); git('commit', '-qm', 'first'); git('checkout', '-qb', 'a-feature');
+  const co = await fx.startApp({ port: await fx.freePort(), dataDir: path.join(tmp, 'data2'), configDir: path.join(tmp, 'claude'), env: { ...env, CLAUDE_ANYWHERE_UPDATE_DIR: repo } });
   {
     const { browser, page, errors } = await open(chromium, { viewport: { width: 1380, height: 860 } }, co.base, co.token, '#/s/' + sid);
     const st = await until(async () => (await (await fetch(co.base + '/api/update/state', { headers: { authorization: 'Bearer ' + co.token } })).json()).blocked, 25000);

@@ -2155,7 +2155,9 @@ const launchInstaller = (file) => {
   spawn('powershell.exe', ['-NoProfile', '-Command', launcher], { stdio: 'ignore', windowsHide: true }).unref();
 };
 const updater = createUpdater({
-  dataDir: DATA_DIR, dir: here,
+  // CLAUDE_ANYWHERE_UPDATE_DIR: a walkthrough's own checkout. Without it the test judged the
+  // folder CI ran in - off main on a pull request, on main after the merge - and failed only there.
+  dataDir: DATA_DIR, dir: process.env.CLAUDE_ANYWHERE_UPDATE_DIR || here,
   status: () => update.status({ repo: REPO, version: appVersion, platform: process.platform }),
   busy: liveCount,
   canInstall: (process.platform === 'win32' && fs.existsSync(path.join(here, 'scripts', 'update.ps1'))) || !!process.env.CLAUDE_ANYWHERE_UPDATE_DRY_RUN,
