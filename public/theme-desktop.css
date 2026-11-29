@@ -1937,3 +1937,52 @@ html.embed .main { border-inline-start: 0; }
   .sidebar .place-switch { display: none; }
   .ph-nav-item.on { background: var(--bg-3); font-weight: 600; }
 }
+
+/* ---------- v94: the sidebar's list of places and the search window, as Claude Desktop draws them ---------- */
+.side-nav, .sw { display: none; }
+@media (min-width: 861px) {
+  /* The old New button and the clock live in the list and the More menu now; the node stays
+     because the label inside it is what the rest of the page and the tests read. */
+  .sidebar .new-row { display: none; }
+  .sidebar-top { height: 40px; padding: 0 0 0 1px; align-items: center; }
+  .sidebar-top .icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+  .sidebar-top .icon-btn svg { width: 16px; height: 16px; }
+  .place-switch { padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--bg-3) 60%, transparent); }
+  .place-switch button { width: 28px; height: 24px; border-radius: 6px; }
+  .place-switch button.on { background: var(--bg-3); }
+  .side-nav { display: flex; flex-direction: column; margin: 0 1px 14px; }
+  .side-row { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px; border-radius: 8px; border: 0; background: none; color: var(--ink); font: 400 14px/20px var(--sans); text-align: start; cursor: pointer; }
+  .side-row svg { width: 16px; height: 16px; flex: none; color: var(--ink-2); }
+  .side-row:hover, .side-row.on { background: var(--bg-3); }
+  .side-row.on svg { color: var(--ink); }
+
+  .sw { position: fixed; inset: 0; z-index: 90; display: grid; place-items: start center; padding-top: 12vh; background: rgba(0, 0, 0, .45); }
+  .sw.hidden { display: none; }
+  .sw-card { position: relative; width: min(640px, 90vw); max-height: 80vh; display: flex; flex-direction: column; background: var(--bg-000); border: 1px solid var(--line-2); border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 24px 64px rgba(0, 0, 0, .25); overflow: hidden; font-family: var(--sans); }
+  .sw-head { display: flex; align-items: center; height: 52px; padding: 0 14px 0 20px; flex: none; }
+  .sw-head input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 15px/20px var(--sans); }
+  .sw-head input::placeholder { color: var(--ink-3); }
+  .sw-x { width: 28px; height: 28px; }
+  .sw-x svg { width: 18px; height: 18px; }
+  .sw-tabs { display: flex; gap: 8px; padding: 0 12px 8px; border-bottom: 1px solid var(--line); flex: none; }
+  .sw-tab { padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 400 15px/22px var(--sans); cursor: pointer; }
+  .sw-tab:hover { color: var(--ink); }
+  .sw-tab.on { background: var(--bg-3); color: var(--ink); font-weight: 500; }
+  .sw-list { flex: 1; min-height: 120px; overflow: auto; padding: 0 8px 8px; }
+  .sw-label { margin-top: 12px; padding: 0 12px; height: 24px; line-height: 24px; font-size: 13px; color: var(--ink-3); }
+  .sw-row { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 8px 0 12px; border-radius: 8px; cursor: pointer; color: var(--ink); font: 400 14px/20px var(--sans); }
+  .sw-row.on { background: var(--bg-3); }
+  .sw-ic { display: grid; place-items: center; color: var(--ink-2); flex: none; }
+  .sw-ic svg { width: 16px; height: 16px; }
+  .sw-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sw-sub, .sw-snip { color: var(--ink-3); }
+  .sw-more, .sw-enter { flex: none; color: var(--ink-2); font-size: 14px; }
+  .sw-more { border: 0; background: none; padding: 0 6px; border-radius: 6px; cursor: pointer; line-height: 20px; }
+  .sw-more:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+  .sw-note { padding: 14px 12px; font-size: 13px; color: var(--ink-3); }
+  .sw-foot { display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px; border-top: 1px solid var(--line); flex: none; font-size: 13px; color: var(--ink-2); }
+  .sw-hint { display: inline-flex; align-items: center; gap: 4px; }
+  .sw-hint kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: 5px; font: 400 12px/1 var(--sans); color: var(--ink-2); }
+  .sw-right { margin-inline-start: auto; }
+  .sw-menu { position: absolute; z-index: 5; }
+}
