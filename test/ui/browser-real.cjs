@@ -148,9 +148,14 @@ async function main() {
     check('the pane shows the page on a phone', await live(page));
     const b = await box(page);
     check('the page is laid out at the phone pane\'s width', await until(() => lastW() === 'w=' + Math.round(b.width)), lastW() + ' vs ' + b.width);
+    // On a slow CI runner the reloaded page was still laying itself out ("w=430,w=430" arriving
+    // after the tap), so the tap landed before the button was there: wait for the layout to
+    // settle - no new report for half a second - and give the tap a second go if it still missed.
+    let settled = events.length; await until(async () => { await wait(500); const same = events.length === settled; settled = events.length; return same; }, 10000);
     events.length = 0;
-    await page.touchscreen.tap(b.x + 150, b.y + 60);
-    check('a tap clicks the button', await until(() => has('clicked')), events.join(','));
+    let tapped = false;
+    for (let i = 0; i < 2 && !tapped; i++) { await page.touchscreen.tap(b.x + 150, b.y + 60); tapped = await until(() => has('clicked'), 6000); }
+    check('a tap clicks the button', tapped, events.join(','));
     await page.evaluate(({ x, y }) => {
       const f = document.querySelector('#pv-stage .rv:not(.hidden)');
       const ev = (type, yy) => f.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId: 7, clientX: x, clientY: yy, bubbles: true, cancelable: true, isPrimary: true }));
