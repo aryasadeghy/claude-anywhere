@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Desktop sidebar leads with New, Search, Artifacts, Plugins and More, as Claude Desktop does, and Ctrl+K opens a search window over sessions, transcripts, artifacts, projects and scheduled tasks.
+
+### Changed
+
+- The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone); Scheduled and the group, sort and filter menu are under More.
+
 ## [0.15.3] — 2026-11-29
 
 ### Fixed

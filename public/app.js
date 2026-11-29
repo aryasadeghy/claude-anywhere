@@ -8188,7 +8188,9 @@
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || $('#app').classList.contains('hidden')) return;
     const k = e.key.toLowerCase();
-    if (k === 'k') { e.preventDefault(); pal.classList.contains('hidden') ? openPalette() : closePalette(); }
+    // Ctrl+K is the search window now, as in Desktop; the command palette moved to Ctrl+Shift+P (and stays Ctrl+K on a phone, which has no window).
+    if (k === 'k' && !e.shiftKey && !isPhone()) { e.preventDefault(); srch.open ? swClose() : openSearchWin(); }
+    else if (k === 'p' && e.shiftKey || (k === 'k' && isPhone())) { e.preventDefault(); pal.classList.contains('hidden') ? openPalette() : closePalette(); }
     // With a session open, Ctrl/Cmd+F finds in it instead; the sidebar's own search moves to
     // Shift+F there (still on its button too). With none open, F keeps finding a session.
     else if (k === 'f' && state.current && !e.shiftKey) { e.preventDefault(); openFind(); }
@@ -8330,7 +8332,7 @@
   // handled somewhere in this file is not listed.
   const SHORTCUTS = [
     ['General', [
-      ['Mod+K', 'Open the command palette'], ['Mod+/', 'Show keyboard shortcuts'], ['Mod+N', 'New session'], ['Mod+B', 'Show or hide the sidebar'],
+      ['Mod+K', 'Search'], ['Mod+Shift+P', 'Open the command palette'], ['Mod+/', 'Show keyboard shortcuts'], ['Mod+N', 'New session'], ['Mod+B', 'Show or hide the sidebar'],
       ['Mod+F', 'Find in this session (search sessions when none is open)'], ['Mod+Shift+F', 'Search sessions, while a session is open'],
       ['Mod+Shift+B', 'Open or close the Browser'], ['Mod+`', 'Open or close the terminal'], ['Mod+U', 'Attach files to the message'],
     ]],
@@ -8692,6 +8694,180 @@
   new MutationObserver(() => { if (phSetting) return; wideHolder = input.placeholder; phonePlaceholder(); }).observe(input, { attributes: true, attributeFilter: ['placeholder'] });
   window.matchMedia('(max-width: 860px)').addEventListener?.('change', () => { phonePlaceholder(); if (!phoneW()) closeSheet(); });
   phonePlaceholder();
+
+  // ---------- p5-a: the sidebar's own list of places, and the search window ----------
+  // Desktop's sidebar leads with New, Search, Artifacts, Plugins and More, then the sessions.
+  // The phone keeps its drawer (#ph-nav); this list and the window are hidden there.
+  const NAV_ICO = {
+    new: '<path d="M10 4.5v11M4.5 10h11"/>',
+    search: '<circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L16.5 16.5"/>',
+    artifacts: '<rect x="3" y="7" width="9" height="9" rx="2.2"/><path d="M8 7V5.2A2.2 2.2 0 0 1 10.2 3H14.8A2.2 2.2 0 0 1 17 5.2V9.8A2.2 2.2 0 0 1 14.8 12H12"/>',
+    plugins: '<path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5 6.5h10V10a5 5 0 0 1-10 0V6.5z"/><path d="M10 15v2.5"/>',
+    more: '<circle cx="4.5" cy="10" r="1.1"/><circle cx="10" cy="10" r="1.1"/><circle cx="15.5" cy="10" r="1.1"/>',
+    clock: '<circle cx="10" cy="10.5" r="6.5"/><path d="M10 7.2v3.4l2.2 1.3" stroke-linecap="round"/>',
+    code: '<path d="M6.5 6L2.5 10l4 4M13.5 6l4 4-4 4M11.3 3.5L8.7 16.5"/>',
+    chat: '<path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/>',
+    doc: '<path d="M5.5 2.8h6l3.5 3.5v10.9H5.5z"/><path d="M11.5 2.8v3.5H15M7.8 10h4.4M7.8 13h4.4"/>',
+    folder: '<path d="M2.8 5.5a1.2 1.2 0 0 1 1.2-1.2h3.6l1.6 1.8H16a1.2 1.2 0 0 1 1.2 1.2v7.4a1.2 1.2 0 0 1-1.2 1.2H4a1.2 1.2 0 0 1-1.2-1.2z"/>',
+  };
+  const navSvg = (k, px = 18) => `<svg viewBox="0 0 20 20" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${NAV_ICO[k]}</svg>`;
+  const searchKeyName = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl+K';
+  const sideNav = el('nav', 'side-nav'); sideNav.id = 'side-nav'; sideNav.setAttribute('aria-label', 'Places');
+  const sideRow = (key, label, run, tip) => {
+    const b = el('button', 'side-row'); b.type = 'button'; b.dataset.row = key; b.innerHTML = navSvg(key) + '<span></span>'; b.lastChild.textContent = label;
+    if (tip) b.title = tip; b.addEventListener('click', run); sideNav.appendChild(b); return b;
+  };
+  sideRow('new', 'New', () => { if (state.current || location.hash !== '#/') location.hash = '#/'; else openNew(); });
+  sideRow('search', 'Search', () => openSearchWin(), 'Search (' + searchKeyName + ')');
+  sideRow('artifacts', 'Artifacts', () => { location.hash = '#/artifacts'; });
+  sideRow('plugins', 'Plugins', () => { location.hash = '#/plugins'; });
+  const sideMore = sideRow('more', 'More', () => {});
+  const moreMenu = el('div', 'menu hidden'); moreMenu.id = 'more-menu'; $('#filter-menu').after(moreMenu);
+  $('.new-row').after(sideNav);
+  menuFor('.side-row[data-row="more"]', '#more-menu', (m) => {
+    const r = sideMore.getBoundingClientRect(), s = $('#sidebar').getBoundingClientRect();
+    m.style.top = Math.round(r.bottom - s.top + 4) + 'px'; m.style.bottom = 'auto'; m.style.insetInlineStart = '6px'; m.style.insetInlineEnd = '6px'; m.style.minWidth = '0';
+    m.innerHTML = '';
+    m.appendChild(item('Scheduled', 'Tasks that run on their own', false, () => { m.classList.add('hidden'); openScheduled(); }, { icon: navSvg('clock', 16) }));
+    m.appendChild(item('Group, sort and filter…', '', false, (e) => { e.stopPropagation(); m.classList.add('hidden'); filterAnchor = sideMore; $('#filter-btn').click(); }));
+    m.appendChild(item('Deleted sessions…', 'Put one back', false, (e) => { e.stopPropagation(); m.classList.add('hidden'); openTrash(); }));
+  });
+  // Which row is lit follows the page: the new-session page is the app's own "new" state, the
+  // others follow the hash (their pages are built apart from this list).
+  function paintSideNav() {
+    const h = location.hash;
+    const on = h.startsWith('#/artifacts') ? 'artifacts' : h.startsWith('#/plugins') ? 'plugins' : (app.classList.contains('new') && !state.current ? 'new' : '');
+    for (const b of sideNav.children) b.classList.toggle('on', b.dataset.row === on);
+  }
+  window.addEventListener('hashchange', () => setTimeout(paintSideNav, 0));
+  new MutationObserver(paintSideNav).observe(app, { attributes: true, attributeFilter: ['class'] });
+  paintSideNav();
+
+  // The search window: sessions of both places, artifacts, projects and scheduled tasks in one
+  // list; the transcripts are read after a pause, like the sidebar's "Search inside".
+  const SW_TABS = [['all', 'All'], ['artifacts', 'Artifacts'], ['sessions', 'Sessions'], ['code', 'Code'], ['projects', 'Projects'], ['scheduled', 'Scheduled']];
+  const srch = { open: false, q: '', tab: 'all', at: 0, rows: [], hits: [], reading: false, arts: [], routines: [], seq: 0, timer: null };
+  const swEl = el('div', 'sw hidden'); swEl.id = 'search-win';
+  swEl.innerHTML = '<div class="sw-card" role="dialog" aria-label="Search"><div class="sw-head"><input id="sw-input" type="text" placeholder="Search" autocomplete="off" spellcheck="false" /><button type="button" class="icon-btn sw-x" aria-label="Close" title="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div><div class="sw-tabs" role="tablist"></div><div class="sw-list"></div><div class="sw-foot"></div></div>';
+  document.body.appendChild(swEl);
+  const swInput = $('#sw-input'), swList = $('.sw-list', swEl), swTabs = $('.sw-tabs', swEl);
+  for (const [id, name] of SW_TABS) { const b = el('button', 'sw-tab', name); b.type = 'button'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.addEventListener('click', () => { swSetTab(id); swInput.focus(); }); swTabs.appendChild(b); }
+  {
+    const f = $('.sw-foot', swEl), chip = (label, keys) => { const s = el('span', 'sw-hint'); s.appendChild(document.createTextNode(label + ' ')); for (const k of keys) s.appendChild(el('kbd', null, k)); return s; };
+    const r = chip('Compose', ['Tab']); r.classList.add('sw-right');
+    f.append(chip('Close', ['Esc']), chip('Change type', ['←', '→']), chip('Actions', ['⌥↵']), r);
+  }
+  const swHas = (text, q) => (text || '').toLowerCase().includes(q);
+  const swSessionRow = (s, sub) => ({ kind: 'session', s, icon: s.chat ? 'chat' : 'code', title: s.title || 'Untitled', project: s.chat ? '' : (s.project || ''), sub, run: () => { location.hash = '#/s/' + s.id; } });
+  function swBuild() {
+    const q = srch.q.trim().toLowerCase(), all = srch.tab === 'all', cap = all ? 6 : 50;
+    const sections = [];
+    const sessions = state.sessions.filter((s) => !s.archived || state.view.archived);
+    if (all || srch.tab === 'sessions' || srch.tab === 'code') {
+      const pool = (srch.tab === 'code' ? sessions.filter((s) => !s.chat) : sessions).slice().sort((a, b) => b.lastModified - a.lastModified);
+      const titled = q ? pool.filter((s) => swHas(s.title, q) || (!s.chat && swHas(s.project, q))) : pool;
+      sections.push([q ? (srch.tab === 'code' ? 'Code' : 'Sessions') : 'Recents', titled.slice(0, all && !q ? 8 : cap).map((s) => swSessionRow(s))]);
+      if (q) {
+        const seen = new Set(titled.map((s) => s.id));
+        const inTr = srch.hits.map((h) => ({ h, s: pool.find((s) => s.id === h.id) })).filter((x) => x.s && !seen.has(x.s.id)).slice(0, cap).map(({ h, s }) => swSessionRow(s, ((h.snippets || [])[0] && (h.snippets[0].text || h.snippets[0])) || ''));
+        if (inTr.length) sections.push(['In transcripts', inTr]);
+      }
+    }
+    if (all || srch.tab === 'artifacts') {
+      const rows = srch.arts.filter((a) => !q || swHas(a.title, q)).slice(0, cap).map((a) => ({ kind: 'artifact', icon: 'doc', title: a.title, project: ART_TYPES[a.type] || a.type, run: () => phOpenArtifact(a) }));
+      if (rows.length) sections.push(['Artifacts', rows]);
+    }
+    if (all || srch.tab === 'projects') {
+      const rows = (state.projects || []).filter((p) => !q || swHas(p.name, q) || swHas(p.cwd, q)).slice(0, cap).map((p) => ({ kind: 'project', icon: 'folder', title: p.name || folderName(p.cwd), project: '', run: () => swPickProject(p.cwd) }));
+      if (rows.length) sections.push(['Projects', rows]);
+    }
+    if (all || srch.tab === 'scheduled') {
+      const rows = srch.routines.filter((r) => !q || swHas(r.name, q)).slice(0, cap).map((r) => ({ kind: 'routine', icon: 'clock', title: r.name, project: '', run: () => openScheduled() }));
+      if (rows.length) sections.push(['Scheduled', rows]);
+    }
+    if (all && (!q || swHas(state.place === 'chat' ? 'new chat' : 'new session', q))) sections.push(['Actions', [{ kind: 'action', icon: 'new', title: state.place === 'chat' ? 'New chat' : 'New session', project: '', run: () => { if (state.current || location.hash !== '#/') location.hash = '#/'; else openNew(); } }]]);
+    return sections.filter(([, r]) => r.length);
+  }
+  async function swToNew() {
+    if (state.current || location.hash !== '#/') { location.hash = '#/'; for (let i = 0; i < 40 && (state.current || !app.classList.contains('new')); i++) await new Promise((r) => setTimeout(r, 50)); }
+  }
+  async function swPickProject(cwd) { setPlace('code'); await swToNew(); pickFolder(cwd); }
+  function swPaint() {
+    for (const b of swTabs.children) { const on = b.dataset.tab === srch.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    const sections = swBuild(); srch.rows = sections.flatMap(([, r]) => r);
+    srch.at = Math.max(0, Math.min(srch.at, srch.rows.length - 1));
+    swList.innerHTML = ''; let i = 0;
+    for (const [name, rows] of sections) {
+      swList.appendChild(el('div', 'sw-label', name));
+      for (const r of rows) {
+        const idx = i++, row = el('div', 'sw-row' + (idx === srch.at ? ' on' : '')); row.dataset.idx = idx;
+        const ic = el('span', 'sw-ic'); ic.innerHTML = navSvg(r.icon, 16); row.appendChild(ic);
+        const t = el('span', 'sw-t'); t.appendChild(el('span', 'sw-title', r.title)); if (r.project) t.appendChild(el('span', 'sw-sub', ' · ' + r.project)); if (r.sub) t.appendChild(el('span', 'sw-snip', ' ' + r.sub)); row.appendChild(t);
+        if (idx === srch.at) {
+          if (r.kind === 'session') { const m = el('button', 'sw-more', '⋯'); m.type = 'button'; m.title = 'Actions (Alt+Enter)'; m.addEventListener('click', (e) => { e.stopPropagation(); swActions(r, m); }); row.appendChild(m); }
+          row.appendChild(el('span', 'sw-enter', '↵'));
+        }
+        row.addEventListener('mousemove', () => { if (srch.at !== idx) { srch.at = idx; swPaint(); } });
+        row.addEventListener('click', () => swRun(idx));
+        swList.appendChild(row);
+      }
+    }
+    if (srch.reading && srch.q.trim().length >= 2) swList.appendChild(el('div', 'sw-note', 'Reading transcripts…'));
+    if (!sections.length && !srch.reading) swList.appendChild(el('div', 'sw-note', 'Nothing matches.'));
+    swList.querySelector('.sw-row.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  function swActions(r, anchor) {
+    swEl.querySelector('.sw-menu')?.remove(); if (!r || r.kind !== 'session') return;
+    const s = r.s, m = el('div', 'menu sw-menu');
+    const done = (fn) => async () => { m.remove(); try { await fn(); await loadSessions(); } catch (e) { toast(e.message); } swPaint(); swInput.focus(); };
+    m.appendChild(item('Rename', '', false, done(async () => { const t = prompt('Session name', s.title || ''); if (t && t.trim()) { await api(`/sessions/${s.id}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); if (state.current === s.id) $('#chat-title').textContent = t.trim(); } })));
+    m.appendChild(item(s.pinned ? 'Unpin' : 'Pin', '', false, done(() => api(`/sessions/${s.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !s.pinned }) }))));
+    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, done(async () => { await api(`/sessions/${s.id}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s.archived }) }); if (state.current === s.id && !s.archived) location.hash = '#/'; })));
+    const card = $('.sw-card', swEl), ar = (anchor || swList.querySelector('.sw-row.on')).getBoundingClientRect(), cr = card.getBoundingClientRect();
+    m.style.top = Math.round(ar.bottom - cr.top + 4) + 'px'; m.style.bottom = 'auto'; m.style.insetInlineStart = 'auto'; m.style.insetInlineEnd = '14px'; m.style.minWidth = '190px';
+    card.appendChild(m);
+  }
+  function swRun(i) { const r = srch.rows[i]; if (!r) return; swClose(); Promise.resolve().then(() => r.run()).catch((e) => toast(e.message)); }
+  function swSetTab(id) { srch.tab = id; srch.at = 0; swEl.querySelector('.sw-menu')?.remove(); swPaint(); swSchedule(); }
+  function swSchedule() {
+    clearTimeout(srch.timer); const q = srch.q.trim(), seq = ++srch.seq;
+    if (q.length < 2 || !['all', 'sessions', 'code'].includes(srch.tab)) { srch.hits = []; srch.reading = false; swPaint(); return; }
+    srch.reading = true;
+    srch.timer = setTimeout(async () => {
+      try { const r = await api('/search?q=' + encodeURIComponent(q)); if (seq !== srch.seq) return; srch.hits = r.hits || []; }
+      catch { if (seq !== srch.seq) return; srch.hits = []; }
+      srch.reading = false; swPaint();
+    }, 450);
+  }
+  function openSearchWin(tab) {
+    if (isPhone()) return;
+    ctx.classList.add('hidden'); // a context menu left open would sit above the dimmed backdrop
+    srch.open = true; srch.q = ''; srch.tab = tab || 'all'; srch.at = 0; srch.hits = []; srch.reading = false; srch.seq++;
+    swInput.value = ''; swEl.classList.remove('hidden'); swPaint(); swInput.focus();
+    api('/artifacts').then((r) => { srch.arts = r.artifacts || []; if (srch.open) swPaint(); }).catch(() => {});
+    api('/routines').then((r) => { srch.routines = r.routines || []; if (srch.open) swPaint(); }).catch(() => {});
+  }
+  function swClose() { srch.open = false; srch.seq++; clearTimeout(srch.timer); swEl.classList.add('hidden'); swEl.querySelector('.sw-menu')?.remove(); }
+  async function swCompose() {
+    const q = swInput.value; swClose(); await swToNew();
+    input.value = q; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
+  }
+  swInput.addEventListener('input', () => { srch.q = swInput.value; srch.at = 0; swEl.querySelector('.sw-menu')?.remove(); swPaint(); swSchedule(); });
+  swInput.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const k = e.key, n = SW_TABS.findIndex(([id]) => id === srch.tab);
+    if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); srch.at = Math.max(0, Math.min(srch.rows.length - 1, srch.at + (k === 'ArrowDown' ? 1 : -1))); swEl.querySelector('.sw-menu')?.remove(); swPaint(); }
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && (!swInput.value || (k === 'ArrowLeft' ? swInput.selectionStart === 0 && swInput.selectionEnd === 0 : swInput.selectionStart === swInput.value.length))) { e.preventDefault(); swSetTab(SW_TABS[(n + (k === 'ArrowRight' ? 1 : SW_TABS.length - 1)) % SW_TABS.length][0]); }
+    else if (k === 'Enter' && e.altKey) { e.preventDefault(); swActions(srch.rows[srch.at]); swEl.querySelector('.sw-menu .menu-item')?.focus(); }
+    else if (k === 'Enter') { e.preventDefault(); swRun(srch.at); }
+    else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); swClose(); }
+    else if (k === 'Tab' && !e.shiftKey) { e.preventDefault(); swCompose(); }
+  });
+  swEl.addEventListener('mousedown', (e) => { if (e.target === swEl) swClose(); });
+  $('.sw-x', swEl).addEventListener('click', swClose);
+  swEl.addEventListener('click', (e) => { if (!e.target.closest('.sw-menu, .sw-more')) swEl.querySelector('.sw-menu')?.remove(); });
+  // Esc closes the window wherever the focus is (a row action leaves it on the page), before anything under it hears it.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && srch.open) { e.stopPropagation(); swClose(); } }, true);
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.

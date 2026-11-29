@@ -189,7 +189,7 @@ async function main() {
     const { browser, page, errors } = await open(chromium, { viewport: { width: 1380, height: 860 } });
     const hidden = await page.$$eval('#ph-nav, #ph-new, #ph-page, .set-phone-head, #set-home', (ns) => ns.map((n) => getComputedStyle(n).display));
     check('desktop: none of the phone chrome shows', hidden.length === 5 && hidden.every((d) => d === 'none'), hidden.join(','));
-    check('desktop: the sidebar keeps its project groups and "New"', await page.isVisible('.new-chat') && await page.isVisible('#sidebar .project-group > summary'));
+    check('desktop: the sidebar keeps its project groups and "New"', await page.isVisible('#side-nav [data-row="new"]') && await page.isVisible('#sidebar .project-group > summary'));
     const sb = await page.$eval('#sidebar', (n) => n.getBoundingClientRect().width);
     const want = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')));
     check('desktop: the sidebar keeps its own width', Math.abs(sb - want) < 2, sb + ' vs ' + want);
