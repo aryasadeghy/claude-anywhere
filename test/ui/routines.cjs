@@ -80,7 +80,7 @@ async function main() {
   // 5. iPhone WebKit: the modal fits a phone screen (one check, per the house rules).
   const { browser: ib, page: ip } = await open(webkit, devices['iPhone 15 Pro Max']);
   if (!(await ip.$eval('#app', (a) => a.classList.contains('sidebar-open')))) await ip.click('#sidebar-open');
-  await ip.click('#scheduled-btn');
+  await ip.click('#ph-nav [data-nav="scheduled"]'); // the drawer's Scheduled row; the strip button is for wide screens
   check('on a phone the Scheduled modal is full-width and usable', await until(() => ip.isVisible('#scheduled-modal:not(.hidden)'), 5000));
   await ip.screenshot({ path: path.join(SHOTS, 'routines-iphone.png') });
   await ib.close();

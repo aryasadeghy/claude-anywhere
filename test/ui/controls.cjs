@@ -143,7 +143,9 @@ async function main() {
   // 6. On a phone, in Safari's engine: the switch fits and reads.
   {
     const { browser, page, errors } = await open(webkit, devices['iPhone 15 Pro Max']);
-    await page.click('#model-btn');
+    // A phone has no row under the box: the model is in the ••• menu.
+    await page.click('#session-menu-btn');
+    await page.click('#session-menu .menu-item:has-text("Model")');
     await until(() => page.isVisible('#model-menu .menu-switch .toggle'), 5000);
     const wide = await page.evaluate(() => [...document.querySelectorAll('#model-menu .menu-switch, #model-menu .menu-switch *')].filter((n) => n.getBoundingClientRect().right > window.innerWidth + 1).map((n) => n.className));
     check('iphone: the Fast mode row fits the screen', !wide.length, wide.join(', '));

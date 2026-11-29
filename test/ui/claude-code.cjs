@@ -53,7 +53,8 @@ async function main() {
       await until(async () => !(await offscreen()), 5000);
     }
     await page.click('#account-btn');
-    await page.click('#account-menu >> text=Settings…');
+    // A phone's avatar opens Settings as a sheet with rows, not the account menu.
+    if (await page.isVisible('#set-home')) await page.click('#set-home [data-row="General"]'); else await page.click('#account-menu >> text=Settings…');
     await page.waitForSelector('#set-cc', { state: 'visible' });
   }
   const desc = (page) => page.$eval('#set-cc-desc', (n) => n.textContent);
