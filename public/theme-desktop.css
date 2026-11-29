@@ -1817,10 +1817,14 @@ html.embed .main { border-inline-start: 0; }
   /* The bar floats: the thread scrolls under its glass. */
   .main > .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; min-height: 0; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: none; border: 0; pointer-events: none; }
   .main > .topbar > * { pointer-events: auto; }
-  .scroll { padding-top: calc(env(safe-area-inset-top) + 70px); scroll-padding-top: calc(env(safe-area-inset-top) + 70px); }
+  /* The bar is 8 + 46 + 8 px under the safe area: the first message starts a clear gap below it. */
+  .scroll { padding-top: calc(env(safe-area-inset-top) + 78px); scroll-padding-top: calc(env(safe-area-inset-top) + 78px); }
+  /* Nothing reads through the pills, as in the iOS app: even at 90% cover, text under them stayed
+     legible wherever the blur did not render (WebKit off a real device draws none). So the tint
+     is solid - a shade off the page, like the app's glass - and the blur only softens the edges. */
   .main > .topbar #sidebar-open, .main > .topbar .topbar-title, .main > .topbar .topbar-right, .composer {
-    background: color-mix(in srgb, var(--bg-000) 82%, transparent);
-    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    background: color-mix(in srgb, var(--ink) 6%, var(--bg-000));
+    -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
     border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
     box-shadow: 0 4px 18px rgba(0, 0, 0, .14);
   }
