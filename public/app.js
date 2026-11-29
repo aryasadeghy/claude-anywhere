@@ -2212,6 +2212,15 @@
   // hands, and the one on the computer answering this window. From a Mac driving the PC,
   // "Download" used to hand you the PC's Windows installer.
   let deviceApp = null; // { version, commit, platform } when a shell is there
+  // The window program is behind only if it changed since its version, not when a release bumped
+  // the number alone (every release does): asked once per pair, unknown counts as changed.
+  const shellAsked = new Map();
+  async function windowBehind(latest) {
+    if (!deviceApp || !newerThanMine(latest, deviceApp.version)) return false;
+    const key = deviceApp.version + '>' + latest;
+    if (!shellAsked.has(key)) shellAsked.set(key, api('/update/shell?from=' + encodeURIComponent(deviceApp.version)).then((r) => r.changed !== false).catch(() => true));
+    return shellAsked.get(key);
+  }
   const PLATFORM_OF = { windows: 'win32', macos: 'darwin', linux: 'linux' };
   const PLATFORM_NAME = { win32: 'Windows', darwin: 'Mac', linux: 'Linux' };
   async function whatAmI() {
@@ -2250,14 +2259,14 @@
 
   // What this build is, and whether GitHub has a newer one. A released app has no
   // checkout to ask, so the version and the commit come from the shell that was built.
-  function paintUpdate(v, checking) {
+  async function paintUpdate(v, checking) {
     const box = $('#app-update'); box.innerHTML = '';
     const u = v.update || {};
     const again = (label) => { const b = el('button', 'link-btn small'); b.type = 'button'; b.textContent = label; b.addEventListener('click', checkUpdateNow); return b; };
     if (u.off) { box.appendChild(el('span', 'muted', 'Update checks are off.')); return; }
     if (checking) { box.appendChild(el('span', 'muted', 'Asking GitHub…')); return; }
     const mine = devicePlatform();
-    const deviceOld = deviceApp && newerThanMine(u.latest, deviceApp.version);
+    const deviceOld = await windowBehind(u.latest);
     if (u.newer || deviceOld) {
       box.appendChild(el('span', 'update-yes', 'Claude Anywhere ' + u.latest + ' is available'));
       const here = onThisComputer();
@@ -2389,7 +2398,7 @@
     let v; try { v = await api('/version'); } catch { return; }
     const bar = $('#update-banner');
     const u = v.update || {};
-    const deviceOld = deviceApp && newerThanMine(u.latest, deviceApp.version);
+    const deviceOld = await windowBehind(u.latest);
     // A published release wins over the two development ones: a release is the app
     // everybody has, the others only mean this checkout is ahead of what is running.
     const key = deviceOld ? 'rel:' + u.latest : (v.shellStale && v.devBuild !== false ? 'shell:' + v.shellChanged.join(',') : '') + (v.stale ? 'srv:' + v.changed.join(',') : '');

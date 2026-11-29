@@ -2093,6 +2093,12 @@ const devBuild = () => {
   try { return path.resolve(exe).toLowerCase().startsWith(path.join(here, 'src-tauri', 'target').toLowerCase()); } catch { return false; }
 };
 const listDir = (d, ext) => { try { return fs.readdirSync(d).filter((f) => ext.test(f)).map((f) => path.join(d, f)); } catch { return []; } };
+// Whether the window program changed between the one asking and the newest release: a version
+// number alone asked for a download of an identical window (lib/update.mjs shellChanged).
+app.get('/api/update/shell', async (req, res) => {
+  const latest = update.status({ repo: REPO, version: appVersion, platform: process.platform })?.latest;
+  res.json({ changed: await update.shellChanged(REPO, String(req.query.from || ''), latest || '') });
+});
 app.get('/api/version', (_req, res) => {
   let exeAt = null; try { exeAt = fs.statSync(envOf('APP_EXE')).mtimeMs; } catch {}
   const serverFiles = [path.join(here, 'server.mjs'), path.join(here, 'package.json'), ...listDir(path.join(here, 'lib'), /\.mjs$/), ...listDir(path.join(here, 'public'), /\.(js|css|html|json)$/)];
