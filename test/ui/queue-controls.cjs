@@ -137,13 +137,16 @@ async function main() {
   await page.screenshot({ path: path.join(SHOTS, 'queue-controls-reordered.png') });
 
   // Clean up the two still queued: Send now one, Remove the other, so the turn ends tidily.
+  // Only tidying up, so it takes whatever is still queued: on a slow CI runner the turn may
+  // already have taken one or both in, and a missing row crashed the suite here.
   const remaining = await queued();
-  await (await kebabOf(remaining[0])).click();
-  await page.click('#queue-ctx-menu .menu-item:has-text("Remove")');
-  await until(async () => (await queued()).length === 1, 5000);
+  if (remaining[0]) {
+    await (await kebabOf(remaining[0])).click();
+    await page.click('#queue-ctx-menu .menu-item:has-text("Remove")');
+    await until(async () => (await queued()).length <= 1, 5000);
+  }
   const last = (await queued())[0];
-  await (await kebabOf(last)).click();
-  await page.click('#queue-ctx-menu .menu-item:has-text("Send now")');
+  if (last) { await (await kebabOf(last)).click(); await page.click('#queue-ctx-menu .menu-item:has-text("Send now")'); }
   await until(async () => (await queued()).length === 0, 8000);
   await idle(page);
   check('no errors in the app', !errors.length, errors.join(' | '));
