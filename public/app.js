@@ -2091,13 +2091,18 @@
   $('#sb-close').addEventListener('click', () => $('#session-bar').classList.add('hidden'));
   $('#sb-pr').addEventListener('click', () => { input.value = 'Create a pull request for the current changes: commit what is uncommitted with a clear message, push the branch, and open the PR with a title and a short description.'; input.dispatchEvent(new Event('input')); submit(); });
 
+  // The ⋮ menu and the title's menu do the same four things; one copy each.
+  async function sessionRename(s) { const t = prompt('Session name', s?.title || ''); if (t && t.trim()) { try { await api(`/sessions/${state.current}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); $('#chat-title').textContent = t.trim(); loadSessions(); } catch (e) { alert(e.message); } } }
+  async function sessionFork() { try { const r = await api(`/sessions/${state.current}/fork`, { method: 'POST', body: JSON.stringify({}) }); await loadSessions(); location.hash = '#/s/' + r.sessionId; } catch (e) { alert(e.message); } }
+  async function sessionArchive(s) { try { await api(`/sessions/${state.current}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s?.archived }) }); await loadSessions(); if (!s?.archived) location.hash = '#/'; } catch (e) { alert(e.message); } }
+  async function sessionDelete() { if (!confirm('Delete this session? It moves to the trash and can be put back from Deleted sessions.')) return; try { await api(`/sessions/${state.current}`, { method: 'DELETE' }); await loadSessions(); location.hash = '#/'; } catch (e) { alert(e.message); } }
   function renderSessionMenu(m) {
     m.innerHTML = '';
     const s = state.sessions.find((x) => x.id === state.current) || {};
     // The phone has no row under the box: the model is picked from here (permission mode from +).
     if (window.matchMedia('(max-width: 860px)').matches) m.appendChild(item('Model', $('#model-label').textContent, false, () => { m.classList.add('hidden'); setTimeout(() => $('#model-btn').click()); }));
-    m.appendChild(item('Rename', '', false, async () => { m.classList.add('hidden'); const t = prompt('Session name', s.title || ''); if (t && t.trim()) { try { await api(`/sessions/${state.current}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); $('#chat-title').textContent = t.trim(); loadSessions(); } catch (e) { alert(e.message); } } }, { hint: 'R' }));
-    m.appendChild(item('Fork', '', false, async () => { m.classList.add('hidden'); try { const r = await api(`/sessions/${state.current}/fork`, { method: 'POST', body: JSON.stringify({}) }); await loadSessions(); location.hash = '#/s/' + r.sessionId; } catch (e) { alert(e.message); } }, { hint: 'F' }));
+    m.appendChild(item('Rename', '', false, () => { m.classList.add('hidden'); sessionRename(s); }, { hint: 'R' }));
+    m.appendChild(item('Fork', '', false, () => { m.classList.add('hidden'); sessionFork(); }, { hint: 'F' }));
     m.appendChild(item('Changes', '', false, () => { m.classList.add('hidden'); openChanges(); }));
     m.appendChild(item('Files', 'Look through this session\'s folder', false, () => { m.classList.add('hidden'); openFiles(); }));
     m.appendChild(item('Artifacts', 'Pages and documents Claude made, with their versions', artOpen, () => { m.classList.add('hidden'); openArtifacts(); }));
@@ -2121,8 +2126,8 @@
       setAwake(AWAKE[(AWAKE.findIndex((a) => a[0] === awakeMode) + 1) % AWAKE.length][0]);
     }));
     m.appendChild(el('div', 'menu-sep'));
-    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, async () => { m.classList.add('hidden'); try { await api(`/sessions/${state.current}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s.archived }) }); await loadSessions(); if (!s.archived) location.hash = '#/'; } catch (e) { alert(e.message); } }, { hint: 'A' }));
-    const del = item('Delete', '', false, async () => { m.classList.add('hidden'); if (!confirm('Delete this session? It moves to the trash and can be put back from Deleted sessions.')) return; try { await api(`/sessions/${state.current}`, { method: 'DELETE' }); await loadSessions(); location.hash = '#/'; } catch (e) { alert(e.message); } }, { hint: 'D' });
+    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, () => { m.classList.add('hidden'); sessionArchive(s); }, { hint: 'A' }));
+    const del = item('Delete', '', false, () => { m.classList.add('hidden'); sessionDelete(); }, { hint: 'D' });
     del.classList.add('danger'); m.appendChild(del);
   }
   menuFor('#session-menu-btn', '#session-menu', renderSessionMenu);
@@ -4607,8 +4612,8 @@
     // The frames cannot send our token, so the server hands out a cookie of their own first.
     try { await grant(); } catch (e) { note(e.message); }
     await rvCheck();
-    if (pv.cwd === (state.cwd || '') && pv.tabs.length) return activate(pv.active || pv.tabs[0]);
-    await showProject(auto);
+    if (pv.cwd === (state.cwd || '') && pv.tabs.length) activate(pv.active || pv.tabs[0]); else await showProject(auto);
+    if (pv.active?.kind === 'blank' && !isPhone() && document.activeElement !== pvAddr) pvAddr.focus();
   }
   // Each project keeps its own tabs, and the pane shows the project in front - following it
   // when another session's comes forward, since the pane can open before a session loading
@@ -4635,7 +4640,7 @@
   function pvFollow() { if (previewOpen && pv.cwd !== (state.cwd || '')) showProject(); }
   function closePreview() {
     if (mini?.kind === 'preview') restoreMini();
-    previewOpen = false; pvPanel.classList.add('hidden'); app.classList.remove('panel-open');
+    previewOpen = false; pvPanel.classList.add('hidden'); app.classList.remove('panel-open', 'pv-expanded');
     // Closed, a page stops: no hot-reload socket or timers running behind the chat.
     for (const t of pv.tabs) { t.frame?.remove(); t.frame = null; }
   }
@@ -4735,11 +4740,13 @@
     paintTabs(); if (t === pv.active) paintBar(); pvSave();
   });
 
+  const PV_GLOBE = '<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 10h14M10 3a11 11 0 0 1 0 14M10 3a11 11 0 0 0 0 14" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
   function paintTabs() {
     pvTabsEl.innerHTML = '';
     for (const t of pv.tabs) {
       const b = el('div', 'pv-tab' + (t === pv.active ? ' on' : ''));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === pv.active)); b.title = tabAddr(t) || tabTitle(t);
+      const fav = el('span', 'pv-fav' + (t.pageLoading ? ' loading' : '')); fav.innerHTML = PV_GLOBE; b.appendChild(fav);
       const name = el('span', 'pv-tab-name', tabTitle(t)); name.dir = 'auto'; b.appendChild(name);
       const x = el('button', 'pv-tab-x'); x.type = 'button'; x.title = 'Close tab'; x.setAttribute('aria-label', 'Close tab');
       x.innerHTML = '<svg viewBox="0 0 20 20" width="11" height="11"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -4768,22 +4775,20 @@
     $('#pv-home').disabled = !(t && t.kind === 'server');
     $('#pv-reload').disabled = !(t && t.kind !== 'blank');
     $('#pv-open').disabled = !(t && t.kind !== 'blank' && outsideUrl(t));
-    rvPaint(t);
+    rvPaint(t); pvStage.dataset.vp = !pv.real && t?.vp ? t.vp : '';
   }
   // A new tab starts here: what this computer is serving, one click away.
   function showStart() {
     let s = pvStage.querySelector('.pv-start');
     if (!s) { s = el('div', 'pv-start'); pvStage.appendChild(s); }
     s.classList.remove('hidden'); s.innerHTML = '';
-    s.appendChild(el('div', 'pv-start-title', 'Open a page'));
-    s.appendChild(el('div', 'muted small', 'A dev server running on this computer, a file from the project (an HTML page, a PDF), or a port like 5173.'));
+    const em = el('div', 'pv-empty'); const gl = el('div', 'pv-empty-globe'); gl.innerHTML = PV_GLOBE.replace(/16/g, '28'); em.appendChild(gl);
+    em.appendChild(el('div', 'pv-empty-title', 'Browse the web')); em.appendChild(el('div', 'pv-empty-sub', 'Type a URL to open a site.')); s.appendChild(em);
     const list = el('div', 'pv-start-list'); s.appendChild(list);
-    list.appendChild(el('div', 'muted small', 'Looking for servers…'));
     loadPorts().then(() => {
       if (pv.active?.kind !== 'blank') return;
       list.innerHTML = '';
       const shown = pvPorts.filter((p) => p.serves);
-      if (!shown.length) list.appendChild(el('div', 'muted small', 'Nothing on this computer is serving a page yet. Start the dev server, or ask Claude to.'));
       for (const p of shown) {
         const b = el('button', 'pv-start-item'); b.type = 'button';
         b.appendChild(el('span', 'pv-start-port', 'localhost:' + p.port));
@@ -4949,7 +4954,7 @@
   const rvCoarse = window.matchMedia('(pointer: coarse)').matches;
   function rvCheck() {
     if (!rvChecked) rvChecked = api('/browser/status').then((r) => { pv.real = !!r.available; }).catch(() => { rvChecked = null; });
-    return rvChecked.then(() => { pvPanel.classList.toggle('rv-on', pv.real); if (pv.real) pvAddr.placeholder = 'localhost:5173, a file, or a web address'; return pv.real; });
+    return rvChecked.then(() => { pvPanel.classList.toggle('rv-on', pv.real); return pv.real; });
   }
   const rvHost = (u) => { try { return new URL(u).host; } catch { return u || ''; } };
   // What the browser says the tab is now, in the pane's own terms; a blank page says nothing.
@@ -5021,7 +5026,7 @@
         t.pageLoading = !!m.loading;
         paintTabs(); if (t === pv.active) paintBar(); pvSave();
       } else if (m.t === 'viewport') {
-        vp = m; f.classList.toggle('emu', !!m.emu); t.emu = m.emu; if (t === pv.active) rvPaint(t);
+        vp = m; f.classList.toggle('emu', !!m.emu); t.emu = m.emu; if (!m.emu) t.vpName = ''; if (t === pv.active) rvPaint(t);
       } else if (m.t === 'newtab') {
         // A page that opens a window (target=_blank, window.open) gets a tab of the pane.
         if (pv.tabs.some((x) => x.rt?.id === m.id)) return;
@@ -5147,7 +5152,7 @@
     $('#pv-device').setAttribute('aria-pressed', String(!!t?.emu));
   }
   // Phone size: the tab laid out as a 390 x 844 phone, shown whole inside the pane.
-  $('#pv-device').addEventListener('click', () => { const t = pv.active; t?.frame?._rv?.emu(t.emu ? null : 'phone'); });
+  $('#pv-device').addEventListener('click', () => { const t = pv.active; if (t) t.vpName = t.emu ? '' : 'phone'; t?.frame?._rv?.emu(t.emu ? null : 'phone'); });
   $('#pv-kbd').addEventListener('click', () => pv.active?.frame?._rv?.keyboard());
   // Capture screenshot: the page as the browser drew it, into the message, ready to mark up.
   $('#pv-capture').addEventListener('click', async () => {
@@ -5170,6 +5175,125 @@
     }
     if (pv.active !== t || !t.frame) activate(t);
   }
+
+  // ---------- p5-c: the Browser's expand toggle and ⋯ menu, and the session title's menu ----------
+  // One row builder for both menus: a label, what is set now (muted) or a key hint at the right,
+  // and a chevron when it opens a submenu. Rows are 32px; a disabled one stays in view, muted.
+  const P5_CHEV = '<svg viewBox="0 0 20 20" width="12" height="12"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function p5Row(label, { hint = '', right = '', danger = false, disabled = false, sel = false, key = '', onPick } = {}) {
+    const b = el('button', 'menu-item p5-row' + (danger ? ' danger' : '') + (sel ? ' on' : '')); b.type = 'button'; b.disabled = disabled; b.setAttribute('role', 'menuitem');
+    if (key) b.dataset.key = key;
+    b.appendChild(el('span', 'p5-l', label));
+    if (right) b.appendChild(el('span', 'p5-r', right));
+    if (hint) b.appendChild(el('span', 'p5-h', hint));
+    if (sel) { const c = el('span', 'p5-check'); c.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; b.appendChild(c); }
+    if (onPick) b.addEventListener('click', (e) => { e.stopPropagation(); onPick(e); });
+    return b;
+  }
+  // A row with a submenu beside it: opens on hover with a mouse, on a tap or Enter otherwise.
+  function p5Sub(label, right, build, { disabled = false } = {}) {
+    const w = el('div', 'menu-subwrap');
+    const b = p5Row(label, { right, disabled }); b.classList.add('has-sub'); b.setAttribute('aria-haspopup', 'menu');
+    const c = el('span', 'p5-chev'); c.innerHTML = P5_CHEV; b.appendChild(c);
+    const sub = el('div', 'menu-sub'); sub.setAttribute('role', 'menu'); build(sub);
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (!disabled) w.classList.toggle('open'); });
+    w.append(b, sub); return w;
+  }
+  const p5Sep = () => el('div', 'menu-sep');
+
+  // --- the Browser pane ---
+  const pvExp = $('#pv-expand'), pvMoreBtn = $('#pv-more'), pvMoreMenu = $('#pv-more-menu');
+  // Expanded, the pane takes the whole main area and the chat steps aside; Esc or the button gives it back.
+  function setPvExpanded(on) {
+    app.classList.toggle('pv-expanded', on); pvExp.setAttribute('aria-pressed', String(on)); pvExp.title = pvExp.ariaLabel = on ? 'Collapse' : 'Expand';
+    pvExp.innerHTML = on
+      ? '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M16 8h-4V4M4 12h4v4M12 8l4.5-4.5M8 12l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5l-4.5 4.5M4.5 15.5L9 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  pvExp.addEventListener('click', () => setPvExpanded(!app.classList.contains('pv-expanded')));
+  $('#pv-min').addEventListener('click', () => setPvExpanded(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !app.classList.contains('pv-expanded') || !previewOpen) return;
+    if (document.activeElement === pvAddr || !pvMoreMenu.classList.contains('hidden')) return; // those take their own Escape first
+    e.stopImmediatePropagation(); setPvExpanded(false); // an Escape that closes something is not half of the double Escape that rewinds
+  }, true);
+  const PV_VIEWPORTS = [['responsive', 'Responsive', null], ['desktop', 'Desktop', 1280], ['tablet', 'Tablet', 768], ['phone', 'Phone', 390]];
+  const pvViewportOf = (t) => (pv.real ? (t?.emu ? t.vpName || 'custom' : 'responsive') : t?.vp || 'responsive');
+  function setViewport(t, name) {
+    if (!t) return;
+    if (pv.real) { if (!t.frame?._rv) return; t.vpName = name === 'responsive' ? '' : name; t.frame._rv.emu(name === 'responsive' ? null : name); }
+    else { t.vp = name === 'responsive' ? '' : name; pvStage.dataset.vp = t.vp; }
+  }
+  // The address a page could be opened at from outside this app, or ''.
+  const pvLink = (t) => (!t || t.kind === 'blank' ? '' : t.kind === 'web' ? t.url || '' : t.kind === 'server' ? 'http://localhost:' + t.port + (t.path || '/') : outsideUrl(t) || t.file || '');
+  async function pvSaveShot(t) {
+    try {
+      const r = await api('/browser/tabs/' + encodeURIComponent(t.rt.id) + '/screenshot?format=png');
+      const a = el('a'); a.href = r.dataUrl; a.download = ((tabTitle(t) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); toast('Screenshot saved.');
+    } catch (e) { note(e.message); }
+  }
+  async function pvClearData() {
+    if (!confirm('Clear browsing data? Cookies and site data in this Browser are removed, so you will be signed out of the sites you signed in to here.')) return;
+    try { await api('/browser/clear', { method: 'POST', body: JSON.stringify({ session: state.current || '' }) }); toast('Browsing data cleared.'); $('#pv-reload').click(); }
+    catch (e) { note(e.message); }
+  }
+  function renderPvMore(m) {
+    m.innerHTML = '';
+    const t = pv.active, live = !!(t && t.kind !== 'blank'), shut = () => m.classList.add('hidden');
+    m.appendChild(p5Row('Open in browser', { disabled: !(live && pvLink(t)), onPick: () => { shut(); openExternal(t.kind === 'web' || t.kind === 'blank' ? t.url : outsideUrl(t)); } }));
+    m.appendChild(p5Row('Copy link', { disabled: !(live && pvLink(t)), onPick: () => { shut(); copyText(pvLink(t), 'Link copied'); } }));
+    m.appendChild(p5Row('Save screenshot', { disabled: !(pv.real && live && t.rt?.id), onPick: () => { shut(); pvSaveShot(t); } }));
+    m.appendChild(p5Row('Add screenshot to message', { disabled: !(pv.real && live && t.rt?.id), onPick: () => { shut(); $('#pv-capture').click(); } }));
+    m.appendChild(p5Row('Home page', { disabled: t?.kind !== 'server', onPick: () => { shut(); $('#pv-home').click(); } }));
+    m.appendChild(p5Sep());
+    const cur = pvViewportOf(t);
+    m.appendChild(p5Sub('Viewport', (PV_VIEWPORTS.find((v) => v[0] === cur) || ['', 'Custom'])[1], (sub) => {
+      for (const [id, name] of PV_VIEWPORTS) sub.appendChild(p5Row(name, { sel: id === cur, disabled: !live && id !== 'responsive', onPick: () => { shut(); setViewport(t, id); } }));
+    }, { disabled: !live }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row('Clear browsing data', { danger: true, disabled: !pv.real, onPick: () => { shut(); pvClearData(); } }));
+  }
+  menuFor('#pv-more', '#pv-more-menu', renderPvMore);
+
+  // --- the session title's menu ---
+  const ctBtn = $('#chat-title-btn'), ctMenu = $('#title-menu');
+  function renderTitleMenu(m) {
+    m.innerHTML = '';
+    const s = state.sessions.find((x) => x.id === state.current) || {}, shut = () => m.classList.add('hidden');
+    m.appendChild(p5Sub('Open in', '', (sub) => {
+      sub.appendChild(p5Row('Editor', { disabled: !state.cwd, onPick: () => { shut(); openInEditor(state.cwd); } }));
+      sub.appendChild(p5Row('Terminal', { disabled: !state.cwd, onPick: () => { shut(); openTerminalAt(state.cwd); } }));
+      sub.appendChild(p5Row('Files', { onPick: () => { shut(); openFiles(); } }));
+    }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row('Rename', { hint: 'R', key: 'r', onPick: () => { shut(); sessionRename(s); } }));
+    m.appendChild(p5Row('Fork', { hint: 'F', key: 'f', onPick: () => { shut(); sessionFork(); } }));
+    m.appendChild(p5Row('Copy link', { hint: 'C', key: 'c', onPick: () => { shut(); copyText(location.origin + location.pathname + '#/s/' + state.current, 'Link copied'); } }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Sub('Transcript view', TRANSCRIPT_VIEWS.find((v) => v[0] === state.transcriptView)?.[1] || 'Normal', (sub) => {
+      for (const [id, name] of TRANSCRIPT_VIEWS) sub.appendChild(p5Row(name, { sel: id === state.transcriptView, onPick: () => { shut(); if (id !== state.transcriptView) { explicitTranscriptView = id; openSession(state.current); } } }));
+    }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row(s.archived ? 'Unarchive' : 'Archive', { hint: 'A', key: 'a', onPick: () => { shut(); sessionArchive(s); } }));
+    m.appendChild(p5Row('Delete', { hint: 'D', key: 'd', danger: true, onPick: () => { shut(); sessionDelete(); } }));
+  }
+  // Only a desktop-width window with a session open has a menu behind the title; elsewhere it is the plain title it was.
+  ctBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isPhone() || !state.current) return;
+    const open = ctMenu.classList.contains('hidden');
+    document.querySelectorAll('.menu').forEach((x) => x.classList.add('hidden'));
+    if (open) { renderTitleMenu(ctMenu); ctMenu.classList.remove('hidden'); }
+  });
+  document.addEventListener('click', (e) => { if (!ctMenu.contains(e.target)) ctMenu.classList.add('hidden'); });
+  // The letters on the right of the rows work while the menu is open.
+  document.addEventListener('keydown', (e) => {
+    if (ctMenu.classList.contains('hidden') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); ctMenu.classList.add('hidden'); return; }
+    const row = ctMenu.querySelector('.p5-row[data-key="' + e.key.toLowerCase() + '"]');
+    if (row && !row.disabled) { e.preventDefault(); row.click(); }
+  }, true);
 
   // ---------- screen: this PC's remote desktop and the Android emulator, in one pane ----------
   // lib/screen.mjs streams a display of the PC running the server, lib/android.mjs an emulator's

@@ -22,6 +22,14 @@ All notable changes to this project are documented here. The format follows
   start a chat with the request begun, and cards with a live preview. Plugins: search, All / Connectors / Skills,
   Enabled only, an Add menu, and rows for connectors, plugins and skills with a menu each. A phone keeps the drawer's
   Artifacts list and the Settings sheet.
+### Added
+
+- **The Browser as Desktop draws it.** Tabs are pills with a globe (a spinner while a page loads), the title and an x on hover; an empty tab says "Browse the web" with the URL field ready; the pane can expand over the whole main area (Esc or the button gives it back). A "⋯" menu holds Open in browser, Copy link, Save screenshot (a PNG), Add screenshot to message, Viewport (Responsive, Desktop, Tablet, Phone) and Clear browsing data, which empties the session's cookies and site data in the real browser after asking. What the current page cannot do is shown dimmed, not hidden.
+- **The session title is a menu.** Click it for Open in, Rename, Fork, Copy link, Transcript view, Archive and Delete, with their keys (R, F, C, A, D) working while it is open. The ⋮ button still has everything else.
+
+### Changed
+
+- On a desktop-width window the topbar is 44px, and the old Home, Open in browser, Phone size and Capture buttons of the Browser moved into its "⋯" menu.
 
 ## [0.15.3] — 2026-11-29
 

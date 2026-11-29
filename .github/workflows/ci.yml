@@ -61,6 +61,8 @@ jobs:
             suites: realtime queue controls composer queue-controls layout routines app-voice updates screen phone-nav chat-code p5-a
 
             suites: realtime queue controls composer queue-controls layout routines app-voice updates screen phone-nav chat-code p5-b
+
+            suites: realtime queue controls composer queue-controls layout routines app-voice updates screen phone-nav chat-code p5-c
           - part: files, terminal, conversation
             suites: files files-pane terminal conversation git sessions sessions-tools artifacts notify phone-chat
     steps:
