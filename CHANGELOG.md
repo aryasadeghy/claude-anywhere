@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-11-30
+
 ### Added
 
 - **Desktop's sidebar list and search window.** On a desktop-width window the sidebar leads with New,
@@ -846,7 +848,8 @@ settings across.
   from a browser, with live streaming, permission prompts and a new-session
   flow.
 
-[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.4...HEAD
+[Unreleased]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.4...v0.16.0
 [0.15.4]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.3...v0.15.4
 [0.15.3]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/aryasadeghy/claude-anywhere/compare/v0.15.1...v0.15.2
