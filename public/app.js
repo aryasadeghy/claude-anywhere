@@ -419,10 +419,10 @@
   menuFor('#account-btn', '#account-menu', (m) => {
     m.innerHTML = '';
     m.appendChild(el('div', 'menu-title', $('#sidebar-account').textContent || 'Account'));
-    m.appendChild(item('Settings…', '', false, () => { m.classList.add('hidden'); openSettings('general'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"><circle cx=\"10\" cy=\"10\" r=\"2.7\"/><path d=\"M10 1.9l1.1 2a6 6 0 0 1 1.7.7l2.2-.5 1.4 2.4-1.5 1.7a6 6 0 0 1 0 1.6l1.5 1.7-1.4 2.4-2.2-.5a6 6 0 0 1-1.7.7l-1.1 2h-2.8l-1.1-2a6 6 0 0 1-1.7-.7l-2.2.5-1.4-2.4 1.5-1.7a6 6 0 0 1 0-1.6L3.4 6.5l1.4-2.4 2.2.5a6 6 0 0 1 1.7-.7l1.1-2z\" stroke-linejoin=\"round\"/></svg>" }));
+    m.appendChild(item('Settings…', '', false, () => { m.classList.add('hidden'); openSettings('general'); }, { hint: isMac ? '⌘,' : 'Ctrl+,', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"><circle cx=\"10\" cy=\"10\" r=\"2.7\"/><path d=\"M10 1.9l1.1 2a6 6 0 0 1 1.7.7l2.2-.5 1.4 2.4-1.5 1.7a6 6 0 0 1 0 1.6l1.5 1.7-1.4 2.4-2.2-.5a6 6 0 0 1-1.7.7l-1.1 2h-2.8l-1.1-2a6 6 0 0 1-1.7-.7l-2.2.5-1.4-2.4 1.5-1.7a6 6 0 0 1 0-1.6L3.4 6.5l1.4-2.4 2.2.5a6 6 0 0 1 1.7-.7l1.1-2z\" stroke-linejoin=\"round\"/></svg>" }));
     m.appendChild(item('Which computer…', ($('#sidebar-host').textContent || '').split(' · ').slice(0, 2).join(' · '), false, () => { m.classList.add('hidden'); openSettings('computers'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"8\" rx=\"1.4\"/><path d=\"M2.5 15h15\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Connectors & plugins…', '', false, () => { m.classList.add('hidden'); openSettings('connectors'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M7.5 3v4M12.5 3v4M5 7.5h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 14.5V18\" stroke-linecap=\"round\"/></svg>" }));
-    m.appendChild(item('Keyboard shortcuts', isMac ? '⌘/' : 'Ctrl+/', false, () => { m.classList.add('hidden'); openShortcuts(); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"5\" width=\"15\" height=\"10\" rx=\"1.6\"/><path d=\"M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8\" stroke-linecap=\"round\"/></svg>" }));
+    m.appendChild(item('Keyboard shortcuts', '', false, () => { m.classList.add('hidden'); openShortcuts(); }, { hint: isMac ? '⌘/' : 'Ctrl+/', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"5\" width=\"15\" height=\"10\" rx=\"1.6\"/><path d=\"M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Notifications…', '', false, () => { m.classList.add('hidden'); openSettings('notifications'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13z\" stroke-linejoin=\"round\"/><path d=\"M8.5 17.5a1.6 1.6 0 0 0 3 0\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(el('div', 'menu-sep'));
     m.appendChild(item('Switch Claude account…', '', false, () => { m.classList.add('hidden'); openSettings('account'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><circle cx=\"10\" cy=\"7\" r=\"3\"/><path d=\"M3.8 16.5a6.4 6.4 0 0 1 12.4 0\" stroke-linecap=\"round\"/></svg>" }));
@@ -1095,6 +1095,9 @@
     ctx.classList.remove('hidden');
     let items = [];
     try { items = (await api('/trash')).items || []; } catch (e) { ctx.innerHTML = ''; ctx.appendChild(el('div', 'note error', e.message)); return; }
+    // The search window may have opened while the list was read: it is in front now, and the trash list
+    // came back over it (and over its search box).
+    if (document.querySelector('#search-win:not(.hidden)')) return;
     ctx.innerHTML = '';
     ctx.classList.remove('hidden'); // the opening click has been and gone by now
     ctx.appendChild(el('div', 'menu-title', items.length ? items.length + ' in the trash' : 'Deleted sessions'));
@@ -1872,7 +1875,12 @@
     // The effort only when the model has levels and this is not its default one. One
     // chip for both, since the row under the box gives model and effort one menu, not two.
     const shown = effortsFor(state.model).includes(state.effort) && state.effort !== DEFAULT_EFFORT ? state.effort : '';
-    $('#model-label').textContent = name + (shown ? ' · ' + (EFFORT_NAMES[shown] || shown) : '') + (state.fast && fastFor(state.model) ? ' · Fast' : '');
+    const lab = $('#model-label'); lab.textContent = name;
+    // Desktop's chip always names the effort beside the model, in the quieter colour ("Opus 5.5 Extra").
+    const eff = effortsFor(state.model).length ? (state.effort || DEFAULT_EFFORT) : '';
+    if (eff) lab.appendChild(el('span', 'model-eff', ' ' + (EFFORT_NAMES[eff] || eff)));
+    if (state.fast && fastFor(state.model)) lab.appendChild(el('span', 'model-eff', ' · Fast'));
+    void shown;
   }
   function renderModeChip() { $('#mode-name').textContent = (MODES.find((x) => x.id === state.mode) || MODES[0]).name; }
   // Model, mode and effort belong to the session, like Desktop: a change is remembered for
@@ -1947,6 +1955,22 @@
     again.addEventListener('click', async (e) => { e.stopPropagation(); again.disabled = true; again.textContent = 'Asking…'; await loadModels(true); render(); });
     foot.appendChild(again);
     m.appendChild(foot);
+    // Desktop's menu puts effort one row down, "Effort  Max ›", and lists the levels beside it with a line
+    // on what effort costs; the slider below stays for the phone's sheet.
+    if (!phoneUI() && effortStops(state.model).length >= 2) {
+      m.appendChild(el('div', 'menu-sep'));
+      const cur = state.ultracode ? 'ultracode' : (state.effort || DEFAULT_EFFORT);
+      m.appendChild(p5Sub('Effort', EFFORT_NAMES[cur] || cur, (sub) => {
+        sub.classList.add('effort-sub');
+        sub.appendChild(el('div', 'effort-sub-note', 'Higher effort means more thorough responses, but takes longer and uses your limits faster.'));
+        for (const id of effortStops(state.model)) {
+          const r = p5Row(EFFORT_NAMES[id] || id, { sel: id === cur, onPick: () => { pickEffort(id); $('#modeleffort-menu').classList.add('hidden'); } });
+          if (id === DEFAULT_EFFORT) r.querySelector('.p5-l').appendChild(el('span', 'tag', 'Recommended'));
+          if (id === 'ultracode') r.classList.add('effort-ultra');
+          sub.appendChild(r);
+        }
+      }));
+    }
     // Effort lives in the same menu, under a divider, when this model takes levels.
     const stops = effortStops(state.model), pop = $('#effort-pop');
     pop.classList.toggle('hidden', stops.length < 2);
@@ -9267,7 +9291,7 @@
   // Where a new Code session runs, as a card in the middle of the page (Desktop's empty state).
   const startCard = el('div', 'look-start'); startCard.id = 'look-start';
   startCard.innerHTML = '<div class="ls-card"><button type="button" class="ls-row" data-act="folder"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span class="ls-name"></span></button>'
-    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>This computer</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
+    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>Choose environment</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
     + '<div class="ls-card"><button type="button" class="ls-row" data-act="open"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span>Choose a folder to work in</span></button></div>';
   $('#empty').appendChild(startCard);
   startCard.addEventListener('click', (e) => {

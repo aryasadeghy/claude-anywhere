@@ -109,10 +109,10 @@ async function main() {
     await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('#sch-close, #sch-modal .icon-btn')?.click()); await page.evaluate(() => document.querySelectorAll('.modal').forEach((m) => m.classList.add('hidden')));
     await page.click('[data-row="more"]'); await page.click('#more-menu .menu-item:nth-child(2)');
     check(label + ': Group, sort and filter opens the filter menu', await until(() => page.isVisible('#filter-menu')));
-    await page.mouse.click(700, 400);
+    await page.mouse.click(900, 90); // an empty spot: the middle of a new page holds the start card now
     await page.click('[data-row="more"]'); await page.click('#more-menu .menu-item:nth-child(3)');
     check(label + ': Deleted sessions opens the trash', await until(() => page.evaluate(() => { const c = document.querySelector('#ctx-menu'); return !c.classList.contains('hidden') && /Deleted sessions|in the trash/.test(c.textContent); })));
-    await page.keyboard.press('Escape'); await page.mouse.click(700, 400);
+    await page.keyboard.press('Escape'); await page.mouse.click(900, 90);
 
     // ---- the window
     await ctrlK(page);

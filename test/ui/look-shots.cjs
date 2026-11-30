@@ -57,6 +57,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await go('#/s/' + s1); await page.waitForSelector('#thread .msg'); await shot('02-session');
   if (await page.$('#chat-title-btn')) { await page.click('#chat-title-btn'); await shot('03-title-menu'); await page.keyboard.press('Escape'); }
   await page.click('#mode-btn'); await shot('09-mode-menu'); console.log('mode menu right edge', await page.$eval('#mode-menu', (m) => Math.round(m.getBoundingClientRect().right)), 'of', await page.evaluate(() => innerWidth)); await page.keyboard.press('Escape'); await page.mouse.click(5, 600);
+  await page.click('#model-btn'); await shot('10-model-menu'); await page.click('#model-menu .has-sub').catch(() => {}); await shot('10b-effort'); await page.mouse.click(5, 600);
+  await page.click('#account-btn'); await shot('11-account-menu'); await page.mouse.click(600, 300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#account-menu .menu-item')].find((x) => /Settings/.test(x.textContent)); }); await page.keyboard.press('Control+,'); await shot('12-settings'); await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k'); await wait(300); await shot('04-search'); await page.keyboard.press('Escape');
   await go('#/artifacts'); await shot('05-artifacts');
   await go('#/plugins'); await shot('06-plugins');

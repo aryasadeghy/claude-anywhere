@@ -87,7 +87,9 @@ async function main() {
     const { browser, page, errors } = await launch(chromium, { viewport: vp, colorScheme: scheme });
     const shot = (n) => page.screenshot({ path: path.join(SHOTS, `p5-b-${label}-${n}.png`) });
     await page.goto(app.base + '/#/s/' + s1); await page.waitForSelector('#thread .msg'); await wait(300);
-    const big = vp.width > 1100;
+    // The column's padding follows the page's own width (a container query at 720px), not the window's:
+    // with Desktop's 240px sidebar a 1000px window leaves the page 760px, wide enough for the full padding.
+    const big = vp.width - (await page.$eval('#sidebar', (n) => n.getBoundingClientRect().width)) > 720;
 
     // ---- Artifacts
     await page.evaluate(() => { location.hash = '#/artifacts'; });

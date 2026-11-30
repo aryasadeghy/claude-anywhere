@@ -2265,3 +2265,57 @@ html.embed .main { border-inline-start: 0; }
      window's right side; like the model and context menus beside it, it now hangs from its right edge. */
   .composer-footrow #mode-menu { inset-inline-start: auto; inset-inline-end: 0; }
 }
+
+/* ---------- v100: Desktop's dark colours, measured from its own screens (not estimated) ---------- */
+@media (min-width: 861px) {
+  /* Sampled from Claude Desktop's dark window: the conversation #191919, the sidebar #252525 (on a Mac
+     the wallpaper tints it), the box, menus and the user's bubble #303030 with no visible edge, a picked
+     row #4a4a4a, the New pill #454545, and no line under the top bar. */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --look-sb: #252525; --look-main: #191919; --look-raised: #303030; --user-bubble: #303030; --look-pick: #4a4a4a; --look-hover: #3a3a3a; } }
+  :root[data-theme="dark"] { --look-sb: #252525; --look-main: #191919; --look-raised: #303030; --user-bubble: #303030; --look-pick: #4a4a4a; --look-hover: #3a3a3a; }
+  :root { --look-pick: #e6e5e0; --look-hover: #eeede8; }
+  .composer { background: var(--look-raised); border-color: transparent; }
+  .main > .topbar { border-bottom-color: transparent; }
+  .sidebar .session-item.active { background: var(--look-pick); }
+  .sidebar .session-item:hover:not(.active), .side-row:hover { background: var(--look-hover); }
+  .side-row.on { background: var(--look-pick); }
+  .menu, .ctx-menu, .sw-card { background: var(--look-raised); }
+  /* The effort beside the model is the quieter word ("Opus 5.5 Extra"); the session bar with its diff and
+     Create PR is a raised sheet like the box, not a darker band. */
+  .model-eff { color: var(--ink-3); }
+  .session-bar { background: var(--look-raised); border-color: transparent; }
+  /* Positions, measured against the same screen at the same window size: a 240px sidebar whose list
+     starts right under a short title strip, the start card in the middle of the page, a 36px box that
+     sits near the foot of the window, and a chevron after the computer and folder under it. */
+  :root { --sidebar-w: 240px; }
+  .sidebar { padding-top: 4px; }
+  .sidebar-top { padding: 0 0 2px; min-height: 32px; }
+  .side-nav { margin-bottom: 4px; }
+  .app.new.look-code-new #empty { padding-top: 0; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .app.new.look-code-new #empty > * { pointer-events: auto; }
+  .app.new.look-code-new .look-start { margin-top: -40px; }
+  .composer { padding: 3px 6px; }
+  .composer > textarea#input { min-height: 22px; padding: 2px 4px; }
+  .composer #attach-btn, .composer #dictate-btn, .composer #send { width: 28px; height: 28px; }
+  .composer-wrap { padding-bottom: 6px; }
+  .composer-footrow { margin-top: 4px; }
+  .composer-footrow #new-bar .nb-chip:not(.nb-static)::after, .composer-footrow #new-bar .nb-static::after { content: ""; width: 5px; height: 5px; margin-inline-start: 6px; border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; }
+  /* The two hidden hover buttons (search, group and sort) sat between the name and its chevron, which
+     pushed the chevron away from the name: they go to the end with the +. */
+  .sidebar .project-group > summary .proj-act { order: 4; }
+  .sidebar .project-group > summary .proj-add { order: 3; margin-inline-start: auto; }
+  .sidebar .project-group > summary .chev { order: 2; margin-inline-start: 0; }
+  /* Desktop's row menu is "⋯", lying down, not "⋮". */
+  .sidebar .session-item .row-more svg { transform: rotate(90deg); }
+  /* Effort is a row with its own list beside it (above); the slider is the phone's. */
+  #modeleffort-menu #effort-pop { display: none !important; }
+  .effort-sub { min-width: 300px; }
+  .effort-sub-note { padding: 6px 10px 8px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
+  .effort-sub .tag { margin-inline-start: 8px; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink-2); }
+  .effort-sub .effort-ultra .p5-l { color: hsl(251 84.6% 74.5%); }
+  /* The menus under the box sit at the window's right edge: their submenus open to the left. */
+  .composer-footrow .menu-sub { inset-inline-start: auto; inset-inline-end: calc(100% - 2px); top: auto; bottom: -7px; }
+  /* A menu scrolls when it is long (overflow: auto), which also cut its submenu off at its own edge;
+     the model menu is short, so it lets the effort list hang outside it. */
+  #modeleffort-menu, #modeleffort-menu #model-menu { overflow: visible; max-height: none; }
+}

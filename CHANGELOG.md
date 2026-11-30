@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format follows
 - **The phone after the new look**: the drawer's footer (avatar and New) stays at the foot of the drawer over
   a fade instead of landing in the middle of a long list; a Persian title starts by its icon; a date a week
   old reads "Nov 22", not "Nov 22 ago"; the desktop's "What's new" and panel button stay off the phone's bar.
+- **Desktop's colours and sizes, measured from its own screens.** The dark window now takes the colours
+  sampled from Claude Desktop (the conversation #191919, the sidebar #252525, the box, menus and your
+  bubble #303030, a picked row #4a4a4a) instead of ones picked by eye, and the sizes from the same screens:
+  a 240px sidebar, a 36px box near the foot of the window, the start card in the middle with "Choose
+  environment", "This computer ⌄  garden ⌄" under the box and "Opus 5.5 Extra" beside it. Effort is a row
+  in the model menu with Desktop's list beside it. A project's chevron sits by its name, a row's menu is
+  "⋯", and the trash list no longer comes back over the search window.
 - **The permission-mode menu opens inside the window.** With its button moved to the right of the row
   under the box, the menu still hung from its left edge and ran off the window.
 
