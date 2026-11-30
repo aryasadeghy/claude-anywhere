@@ -2258,3 +2258,10 @@ html.embed .main { border-inline-start: 0; }
   /* A Persian title starts by its icon, like the session rows (v92). */
   .ph-row .ph-row-n, .ph-row .ph-row-s { text-align: left; }
 }
+
+/* ---------- v99: the mode menu opens toward the window, now that its button sits at the right ---------- */
+@media (min-width: 861px) {
+  /* It was anchored on its left edge (from when the button sat at the left of the row) and ran off the
+     window's right side; like the model and context menus beside it, it now hangs from its right edge. */
+  .composer-footrow #mode-menu { inset-inline-start: auto; inset-inline-end: 0; }
+}
