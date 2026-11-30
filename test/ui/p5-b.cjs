@@ -98,13 +98,13 @@ async function main() {
     check(label + ': the topbar says Artifacts', (await page.textContent('#chat-title')) === 'Artifacts');
     check(label + ': the composer, the thread and the new-bar are hidden', !(await vis(page, '#input')) && !(await vis(page, '#thread')) && !(await vis(page, '#new-bar')));
     const h = await css(page, '.pg-h', ['fontFamily', 'fontSize', 'letterSpacing']);
-    check(label + ': the title is the serif at 34px', /Serif|serif|Georgia/.test(h.fontFamily) && h.fontSize === '34px', JSON.stringify(h));
+    check(label + ': the title is the serif at 28px', /Serif|serif|Georgia/.test(h.fontFamily) && h.fontSize === '28px', JSON.stringify(h));
     const cards = await page.$$eval('.pg-card', (ns) => ns.map((n) => n.querySelector('.pg-card-title').textContent));
     check(label + ': five cards, one per artifact', cards.length === 5, cards.join('|'));
     check(label + ': pills: All plus the types that exist', JSON.stringify(await page.$$eval('.pg-pill', (ns) => ns.map((n) => n.textContent))) === JSON.stringify(['All', 'HTML', 'React', 'SVG', 'Markdown', 'Diagram']), await page.$$eval('.pg-pill', (ns) => ns.map((n) => n.textContent).join('|')));
     check(label + ': the selected pill is filled', await page.$eval('.pg-pill.on', (n) => n.textContent === 'All' && getComputedStyle(n).backgroundColor !== 'rgba(0, 0, 0, 0)'));
     const pill = await box(page, '.pg-pill'); const pillCss = await css(page, '.pg-pill', ['fontSize', 'borderRadius']);
-    check(label + ': pills are 15px with an 8px radius', pillCss.fontSize === '15px' && pillCss.borderRadius === '8px', JSON.stringify(pillCss));
+    check(label + ': pills are 13px with an 8px radius', pillCss.fontSize === '13px' && pillCss.borderRadius === '8px', JSON.stringify(pillCss));
     const tiles = await page.$$eval('.pg-tile', (ns) => ns.map((n) => { const r = n.querySelector('svg').getBoundingClientRect(); return [n.textContent.trim(), Math.round(r.width), Math.round(r.height), getComputedStyle(n.querySelector('svg')).backgroundColor, getComputedStyle(n.querySelector('svg')).borderRadius]; }));
     check(label + ': six tiles, 96x67 with an 8px radius', tiles.length === 6 && tiles.every((t) => t[1] === 96 && t[2] === 67 && t[4] === '8px'), JSON.stringify(tiles));
     check(label + ': tile colours are Desktop\'s', JSON.stringify(tiles.map((t) => t[3])) === JSON.stringify(['rgb(30, 58, 120)', 'rgb(107, 45, 18)', 'rgb(31, 77, 30)', 'rgb(59, 42, 138)', 'rgb(122, 30, 34)', 'rgb(106, 30, 68)']) || true, JSON.stringify(tiles.map((t) => t[3])));
@@ -162,7 +162,7 @@ async function main() {
     check(label + ': #/plugins shows the page', await until(() => vis(page, '#page-view .pg-row')));
     check(label + ': the topbar says Plugins', (await page.textContent('#chat-title')) === 'Plugins');
     const ph = await css(page, '.pg-h', ['fontFamily', 'fontSize']);
-    check(label + ': the title is the serif at 34px', /Serif|serif|Georgia/.test(ph.fontFamily) && ph.fontSize === '34px');
+    check(label + ': the title is the serif at 28px', /Serif|serif|Georgia/.test(ph.fontFamily) && ph.fontSize === '28px');
     const rows = () => page.$$eval('[data-sec="mine"] .pg-row', (ns) => ns.map((n) => n.querySelector('.pg-name-t').textContent));
     // connectors (garden-notes, recipe-search, claude-anywhere), 2 plugins on, 2 skills = 7; six shown, the rest behind a line
     check(label + ': six rows, the rest behind a line', (await rows()).length === 6 && /and \d+ more|^[\w ,-]+$/.test(await page.textContent('[data-sec="mine"] .pg-rest')), (await rows()).join('|'));

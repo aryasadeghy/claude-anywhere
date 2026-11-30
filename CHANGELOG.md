@@ -9,6 +9,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Search, Artifacts, Plugins and the menus at Desktop's sizes**, measured against its screens: a 540px
+  search window whose All tab shows Recents and Actions until you type, pages without a bar above their
+  title, smaller menus. On a phone the menu button is two lines and a message's Rewind to here comes with
+  a tap on it, as in the iOS app. The notification test opens the now-closed Servers section first (main's
+  check failed on it).
 - **The phone after the new look**: the drawer's footer (avatar and New) stays at the foot of the drawer over
   a fade instead of landing in the middle of a long list; a Persian title starts by its icon; a date a week
   old reads "Nov 22", not "Nov 22 ago"; the desktop's "What's new" and panel button stay off the phone's bar.
