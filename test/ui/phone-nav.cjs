@@ -194,7 +194,7 @@ async function main() {
     const want = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')));
     check('desktop: the sidebar keeps its own width', Math.abs(sb - want) < 2, sb + ' vs ' + want);
     const dk = await page.evaluate(() => [getComputedStyle(document.querySelector('#sidebar .wordmark')).display, getComputedStyle(document.querySelector('.session-item')).fontSize]);
-    check('desktop: the wordmark is still hidden and the session rows stay small', dk[0] === 'none' && parseFloat(dk[1]) < 14, dk.join(' '));
+    check('desktop: the wordmark is still hidden and the session rows are 14px like Desktop', dk[0] === 'none' && parseFloat(dk[1]) <= 14, dk.join(' '));
     await page.screenshot({ path: path.join(SHOTS, 'phone-nav-desktop-sidebar.png') });
     await page.click('#account-btn');
     check('desktop: the avatar still opens the account menu', await page.isVisible('#account-menu'));

@@ -274,7 +274,7 @@ async function main() {
         const cs = (s, p) => getComputedStyle(document.querySelector(s), p);
         return { bar: cs('.main > .topbar').position, ring: cs('#ph-usage').display, panes: cs('#ph-panes').display, foot: cs('#mode-btn').display, model: cs('#model-btn').display, composer: cs('#composer').display, time: cs('.msg-actions .time').display, sheet: cs('.ph-sheet-wrap').display, ph: document.querySelector('#input').placeholder, summaryBefore: cs('details.tool-group > summary', '::before').content };
       });
-      check('desktop: the bar, the composer and its row stay as they were', d.bar !== 'absolute' && d.ring === 'none' && d.panes === 'none' && d.foot !== 'none' && d.model !== 'none' && d.composer !== 'grid' && d.sheet === 'none' && d.ph === 'Type / for commands' && d.summaryBefore === 'none', JSON.stringify(d));
+      check('desktop: the bar and the row under the box stay as they were (the box itself is one row since v97)', d.bar !== 'absolute' && d.ring === 'none' && d.panes === 'none' && d.foot !== 'none' && d.model !== 'none' && d.sheet === 'none' && d.ph === 'Type / for commands' && d.summaryBefore === 'none', JSON.stringify(d));
       await page.click('details.tool-group >> nth=0 >> summary');
       check('desktop: a group still opens in place', await page.$eval('details.tool-group', (x) => x.open) && !(await sheetOpen(page)));
       await page.click('#attach-btn');

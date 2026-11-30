@@ -1171,6 +1171,7 @@
     app.classList.toggle('place-chat', chat);
     for (const b of document.querySelectorAll('[data-place]')) { const on = b.dataset.place === state.place; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     $('#new-chat-label').textContent = chat ? 'New chat' : 'New session';
+    if (typeof paintStart === 'function') try { paintStart(); } catch {} // declared further down; the first paint runs before it exists
     const pn = document.querySelector('#ph-new span'); if (pn) pn.textContent = chat ? 'New chat' : 'New session';
   }
   for (const b of document.querySelectorAll('#place-switch [data-place]')) b.addEventListener('click', () => { const m = b.dataset.place; if (m === state.place && !state.current) return; setPlace(m); if (state.current) location.hash = '#/'; });
@@ -6827,6 +6828,7 @@
   // the button sends again (that task has its own Stop in the tasks panel).
   function paintSendButton() {
     const hasText = !!$('#input').value.trim() || pending.length > 0;
+    $('#composer').classList.toggle('has-text', hasText); // Desktop's box shows the send arrow only when there is something to send
     $('#send').classList.toggle('running', state.answering && !hasText);
     $('#send').title = state.answering && !hasText ? 'Stop' : state.answering ? 'Send (queued until Claude finishes)' : 'Send';
   }
@@ -9041,8 +9043,8 @@
 
   // ----- Artifacts
   const PG_TILES = [
-    ['Docs', 'docs', '#1f3f8f', 'Make a document about '], ['Slides', 'slides', '#b4531c', 'Make a slide deck about '], ['Sheets', 'sheets', '#2a7a46', 'Make a spreadsheet of '],
-    ['Design', 'design', '#6b3fa0', 'Design a web page for '], ['Data', 'data', '#b3262e', 'Make a chart of '], ['Whiteboard', 'whiteboard', '#a8277e', 'Draw a diagram of '],
+    ['Docs', 'docs', '#21418f', 'Make a document about '], ['Slides', 'slides', '#7c3214', 'Make a slide deck about '], ['Sheets', 'sheets', '#265322', 'Make a spreadsheet of '],
+    ['Design', 'design', '#4a30a3', 'Design a web page for '], ['Data', 'data', '#8c2326', 'Make a chart of '], ['Whiteboard', 'whiteboard', '#6e1f4e', 'Draw a diagram of '],
   ];
   const PG_LIVE = new Set(['html', 'svg']); // pages that draw without running anything (a markdown page is drawn by its own script, so it stays a drawing)
   const pgDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -9231,6 +9233,55 @@
     }));
     paintSegs(); paintBody();
   }
+
+  // ---------- look: the desktop window as Claude Desktop draws it ----------
+  // Measured against Desktop's own screens (Nov 2026): the folder and computer go under the box on
+  // the left and the model, mode and context ring on the right; one panel button lists the panes;
+  // a new Code session shows a card for where it will run instead of the greeting.
+  const wideUI = () => !phoneUI();
+  const footRow = $('#composer-footrow'), newBar = $('#new-bar'), newBarHome = newBar.nextElementSibling;
+  function placeNewBar() { if (wideUI()) { if (newBar.parentElement !== footRow) footRow.prepend(newBar); } else if (newBar.parentElement === footRow) newBarHome.before(newBar); }
+  placeNewBar(); window.matchMedia('(max-width: 860px)').addEventListener?.('change', placeNewBar);
+  // One button for the panes, like Desktop's: its menu lists them with their shortcuts.
+  const panelBtn = el('button', 'icon-btn look-panel-btn'); panelBtn.id = 'look-panel-btn'; panelBtn.type = 'button'; panelBtn.title = 'Panels'; panelBtn.setAttribute('aria-label', 'Panels');
+  panelBtn.innerHTML = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg>';
+  const panelMenu = el('div', 'menu menu-end hidden'); panelMenu.id = 'look-panel-menu';
+  $('#pane-btns').after(panelBtn); panelBtn.after(panelMenu);
+  // Every pane button there is (the remote-desktop one is added later by its own block), read when
+  // the menu opens, so a pane added elsewhere shows up here without being listed twice.
+  menuFor('#look-panel-btn', '#look-panel-menu', (m) => {
+    m.innerHTML = '';
+    for (const b of document.querySelectorAll('#pane-btns > button')) {
+      if (b.id === 'pane-rail-btn' || b.classList.contains('hidden')) continue;
+      const label = (b.getAttribute('aria-label') || b.title || '').replace(/^(Show|Open) /, '').replace(/\s*\([^)]*\)\s*$/, '');
+      const hint = (b.title.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+      const it = item(label, '', b.classList.contains('on'), () => { m.classList.add('hidden'); b.click(); }, { hint });
+      it.dataset.pane = b.id.replace(/^pane-|-btn$/g, ''); m.appendChild(it);
+    }
+  });
+  // "What's new" on the new-session page: the release notes of the version running here.
+  const whatsNew = el('button', 'look-whatsnew', "What’s new"); whatsNew.type = 'button'; whatsNew.id = 'look-whatsnew';
+  whatsNew.addEventListener('click', () => openExternal('https://github.com/aryasadeghy/claude-anywhere/releases'));
+  $('.topbar-right').prepend(whatsNew);
+  // Where a new Code session runs, as a card in the middle of the page (Desktop's empty state).
+  const startCard = el('div', 'look-start'); startCard.id = 'look-start';
+  startCard.innerHTML = '<div class="ls-card"><button type="button" class="ls-row" data-act="folder"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span class="ls-name"></span></button>'
+    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>This computer</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
+    + '<div class="ls-card"><button type="button" class="ls-row" data-act="open"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span>Choose a folder to work in</span></button></div>';
+  $('#empty').appendChild(startCard);
+  startCard.addEventListener('click', (e) => {
+    const r = e.target.closest('.ls-row'); if (!r) return; e.stopPropagation();
+    if (r.dataset.act === 'open') openFolderBrowser(state.cwd); else $('#nb-folder').click();
+  });
+  function paintStart() {
+    const code = state.place !== 'chat';
+    app.classList.toggle('look-code-new', code);
+    const name = state.cwd ? folderName(state.cwd) : 'No folder';
+    startCard.querySelector('.ls-name').textContent = name;
+    startCard.querySelector('.ls-card').classList.toggle('hidden', !state.cwd);
+  }
+  new MutationObserver(paintStart).observe($('#nb-folder-name'), { childList: true, characterData: true, subtree: true });
+  paintStart();
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.

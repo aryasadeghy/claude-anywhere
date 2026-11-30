@@ -2151,3 +2151,98 @@ html.embed .main { border-inline-start: 0; }
 .pv-stage[data-vp="desktop"] > .pv-frame { width: 1280px; }
 .pv-stage[data-vp="tablet"] > .pv-frame { width: 768px; }
 .pv-stage[data-vp="phone"] > .pv-frame { width: 390px; }
+
+/* ---------- v97: the window as Claude Desktop draws it - sidebar, box, top bar, a new session ---------- */
+@media (min-width: 861px) {
+  /* Desktop's sidebar sits a step LIGHTER than the conversation (on a Mac it is the window's material);
+     ours was a step darker, which read as a different app at a glance. */
+  :root { --look-sb: #f4f3ef; --look-main: #fcfcfb; --look-raised: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --look-sb: #262625; --look-main: #1c1c1b; --look-raised: #2a2a29; } }
+  :root[data-theme="dark"] { --look-sb: #262625; --look-main: #1c1c1b; --look-raised: #2a2a29; }
+  :root[data-theme="light"] { --look-sb: #f4f3ef; --look-main: #fcfcfb; --look-raised: #ffffff; }
+  .sidebar { background: var(--look-sb); border-inline-end-color: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .main, .main > .topbar { background: var(--look-main); }
+
+  /* Sessions: no ring in front of an idle one (Desktop marks only unread, working and needs-you),
+     14px like the rows above, 28px tall, and room between the projects. */
+  .sidebar .session-item::before { display: none; }
+  .sidebar .session-item { font-size: 14px; min-height: 28px; padding-inline-start: 8px; border-radius: 8px; }
+  .sidebar .session-item .dot { position: static; order: 2; margin-inline-start: auto; }
+  .sidebar .project-group { margin-top: 14px; }
+  .sidebar .project-group > summary { font-size: 13px; color: var(--ink-3); min-height: 24px; padding-inline-start: 8px; }
+  .sidebar .project-group > summary .cnt { display: none; }
+  .sidebar .project-group > summary .chev { order: 2; margin-inline-start: 4px; }
+
+  /* The box is one slim row: + on the left, the words, the microphone (and the arrow once there is
+     something to send) on the right. */
+  .composer { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 6px; row-gap: 0; padding: 7px 8px 7px 8px; border-radius: 14px; border-color: color-mix(in srgb, var(--ink) 14%, transparent); }
+  .composer > #context-chips, .composer > #attachments { grid-column: 1 / -1; }
+  .composer > #context-chips:not(.hidden), .composer > #attachments:not(.hidden) { margin-bottom: 6px; }
+  .composer > textarea#input { grid-column: 2; grid-row: 3; min-height: 24px; padding: 3px 4px; margin: 0; font-size: 15px; }
+  .composer > .composer-row { display: contents; }
+  .composer > .composer-row > .composer-left { grid-column: 1; grid-row: 3; align-self: end; }
+  .composer > .composer-row > .composer-right { grid-column: 3; grid-row: 3; align-self: end; gap: 2px; }
+  .composer #project-btn { display: none; }
+  .composer #attach-btn, .composer #dictate-btn { width: 30px; height: 30px; padding: 0; justify-content: center; color: var(--ink-2); }
+  .composer #send { width: 30px; height: 30px; }
+  .composer:not(.has-text) #send:not(.running) { display: none; }
+
+  /* Under the box: where it runs on the left (a new session only), the model, the mode and the
+     context ring on the right - plain words, no chips. */
+  .composer-footrow { margin-top: 6px; padding-inline: 4px; gap: 4px; }
+  .composer-footrow > .composer-left:has(#model-btn) { order: 1; margin-inline-start: auto; }
+  .composer-footrow > .composer-left:has(#mode-btn) { order: 2; }
+  .composer-footrow > .composer-left:has(#usage-btn) { order: 3; margin-inline-start: 0; }
+  .composer-footrow > #new-bar { order: 0; display: flex; gap: 4px; margin: 0; padding: 0; }
+  .composer-footrow > #new-bar.hidden { display: none; }
+  .composer-footrow .chip, .composer-footrow #new-bar .nb-chip { background: none; border: 0; box-shadow: none; font-size: 13.5px; color: var(--ink-2); padding: 4px 8px; border-radius: 7px; height: auto; }
+  .composer-footrow .chip:hover, .composer-footrow #new-bar .nb-chip:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+  .composer-footrow #mode-btn > svg:first-child, .composer-footrow #mode-btn .chev, .composer-footrow #model-btn .chev { display: none; }
+  .composer-footrow #model-btn, .composer-footrow #mode-btn { color: var(--ink); }
+
+  /* The top bar: the title on the left, three icons on the right (Desktop: share, list, panel);
+     the separate pane buttons are in the panel button's menu. */
+  .main > .topbar { border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+  #pane-btns > button:not(#pane-rail-btn), #pin-btn, #chat-meta { display: none !important; }
+  .look-panel-btn { color: var(--ink-2); }
+  .app.new #pane-btns, .app.new .look-panel-btn { display: none !important; }
+  .look-whatsnew { display: none; border: 0; background: none; font: inherit; font-size: 14px; color: var(--p5-blue); cursor: pointer; padding: 4px 6px; }
+  .app.new .look-whatsnew { display: inline-block; }
+  .app.new .main > .topbar .chat-title { color: var(--ink-3); font-weight: 400; }
+
+  /* A new Code session: the card for where it runs replaces the greeting. */
+  .look-start { display: none; }
+  .app.new.look-code-new #empty .greeting { display: none; }
+  .app.new.look-code-new .look-start { display: flex; flex-direction: column; gap: 10px; width: min(264px, 80%); margin: 0 auto; }
+  .ls-card { border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--ink) 2%, transparent); }
+  .ls-card.hidden { display: none; }
+  .ls-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+  .ls-row + .ls-row { border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+  .ls-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  .ls-row svg { flex: none; color: var(--ink-2); }
+  .ls-sub { gap: 4px; }
+  /* Second pass, against the same screens: the chevron sits by the project's name and its + shows on
+     hover; the open session is a filled pill; no laptop before the title; the box is a shade lighter
+     than the page with a quiet edge; the words under it share one baseline. */
+  .sidebar .project-group > summary { justify-content: flex-start; gap: 4px; }
+  .sidebar .project-group > summary > span:not(.cnt) { flex: 0 1 auto; }
+  .sidebar .project-group > summary .proj-add { margin-inline-start: auto; opacity: 0; }
+  .sidebar .project-group > summary:hover .proj-add, .sidebar .project-group > summary:hover .proj-act { opacity: 1; }
+  .sidebar .session-item.active { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+  .sidebar .session-item:hover:not(.active) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .topbar-title::before { display: none; }
+  .composer { background: color-mix(in srgb, var(--ink) 4%, var(--look-main)); border-color: color-mix(in srgb, var(--ink) 11%, transparent); }
+  .composer-footrow { align-items: center; }
+  .composer-footrow > .composer-left { display: flex; align-items: center; }
+  .composer-footrow .chip { line-height: 20px; }
+  /* Third pass: the search window is a raised sheet a step lighter than the page, its titles in the
+     regular weight; a page (Artifacts, Plugins) has no title in the top bar - its heading is the page's. */
+  .sw-card { background: var(--look-raised); border-color: color-mix(in srgb, var(--ink) 10%, transparent); }
+  .sw-row, .sw-row * { font-weight: 400; }
+  .sw-row.on, .sw-tab.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+  .app.page-open .main > .topbar .topbar-title { visibility: hidden; }
+  /* Menus and popovers are raised sheets, a step lighter than the page (white in light). */
+  .menu, .ctx-menu { background: var(--look-raised); border-color: color-mix(in srgb, var(--ink) 10%, transparent); }
+  /* The panel menu drops down from the top bar (menus open upward by default, for the box's). */
+  #look-panel-menu { position: fixed; top: 46px; bottom: auto; inset-inline-end: 12px; inset-inline-start: auto; min-width: 220px; }
+}

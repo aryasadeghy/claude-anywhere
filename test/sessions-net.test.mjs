@@ -53,9 +53,9 @@ test('sidebar sections: create, rename, move a session in, delete', () => {
 });
 
 test('sidebar prefs persist and merge', () => {
-  assert.deepEqual(net.getSidebarPrefs(), { groupBy: 'none', sortBy: 'recent', showEmptyGroups: false });
-  net.setSidebarPrefs({ groupBy: 'project' });
   assert.deepEqual(net.getSidebarPrefs(), { groupBy: 'project', sortBy: 'recent', showEmptyGroups: false });
+  net.setSidebarPrefs({ groupBy: 'none' });
+  assert.deepEqual(net.getSidebarPrefs(), { groupBy: 'none', sortBy: 'recent', showEmptyGroups: false });
 });
 
 test('set_session_model/effort/permission_mode persist to prefs.json even with no live run', async () => {

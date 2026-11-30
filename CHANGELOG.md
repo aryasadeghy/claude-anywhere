@@ -24,6 +24,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **The desktop window as Claude Desktop draws it now**, matched against its screens: the sidebar a step
+  lighter than the conversation with sessions grouped by project (the new default) and no ring before an
+  idle one; the box one slim row (+, the words, the microphone, the arrow once there is something to send);
+  under it the computer and folder on the left and the model, mode and context ring on the right; a new Code
+  session shows a card for where it runs instead of the greeting, with "What's new" at the top; one panel
+  button lists the panes; menus and the search window are raised sheets.
 - The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone);
   Scheduled and the group, sort and filter menu are under More. The Browser's Home, Open in browser, Phone
   size and Capture buttons moved into its "⋯" menu. The topbar is 44px on a desktop-width window.

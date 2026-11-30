@@ -19,6 +19,7 @@ const { pathToFileURL } = require('url');
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(50); } return false; };
@@ -82,7 +83,7 @@ async function main() {
     await page.waitForSelector('#thread .msg'); await wait(400);
 
     // ---------- the Browser pane
-    await page.click('#pane-browser-btn');
+    await pane(page, 'browser');
     await page.waitForSelector('#preview-panel:not(.hidden)');
     check(label + ': an empty tab says "Browse the web"', await until(async () => (await page.textContent('.pv-empty-title')) === 'Browse the web' && (await page.textContent('.pv-empty-sub')) === 'Type a URL to open a site.'));
     check(label + ': ...with a globe, and the URL field focused', !!(await page.$('.pv-empty-globe svg')) && (await page.evaluate(() => document.activeElement?.id)) === 'pv-addr');
@@ -198,7 +199,7 @@ async function main() {
     // the same at the size of a small window, for the eye
     const small = await launch(chromium, { viewport: { width: 1000, height: 650 }, colorScheme: scheme });
     await small.page.goto(app.base + '/#/s/' + sids.phone); await small.page.waitForSelector('#thread .msg'); await wait(300);
-    await small.page.click('#pane-browser-btn'); await small.page.waitForSelector('#preview-panel:not(.hidden)');
+    await pane(small.page, 'browser'); await small.page.waitForSelector('#preview-panel:not(.hidden)');
     await small.page.fill('#pv-addr', 'localhost:' + port + '/a'); await small.page.press('#pv-addr', 'Enter'); await wait(1500);
     await small.page.click('#pv-more'); await small.page.hover('#pv-more-menu .menu-subwrap');
     await small.page.screenshot({ path: path.join(SHOTS, `p5-c-${scheme}-1000.png`) });
