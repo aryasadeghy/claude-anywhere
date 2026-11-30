@@ -8945,15 +8945,15 @@
         if (inTr.length) sections.push(['In transcripts', inTr]);
       }
     }
-    if (all || srch.tab === 'artifacts') {
+    if ((all && q) || srch.tab === 'artifacts') {
       const rows = srch.arts.filter((a) => !q || swHas(a.title, q)).slice(0, cap).map((a) => ({ kind: 'artifact', icon: 'doc', title: a.title, project: ART_TYPES[a.type] || a.type, run: () => phOpenArtifact(a) }));
       if (rows.length) sections.push(['Artifacts', rows]);
     }
-    if (all || srch.tab === 'projects') {
+    if ((all && q) || srch.tab === 'projects') {
       const rows = (state.projects || []).filter((p) => !q || swHas(p.name, q) || swHas(p.cwd, q)).slice(0, cap).map((p) => ({ kind: 'project', icon: 'folder', title: p.name || folderName(p.cwd), project: '', run: () => swPickProject(p.cwd) }));
       if (rows.length) sections.push(['Projects', rows]);
     }
-    if (all || srch.tab === 'scheduled') {
+    if ((all && q) || srch.tab === 'scheduled') {
       const rows = srch.routines.filter((r) => !q || swHas(r.name, q)).slice(0, cap).map((r) => ({ kind: 'routine', icon: 'clock', title: r.name, project: '', run: () => openScheduled() }));
       if (rows.length) sections.push(['Scheduled', rows]);
     }
@@ -9392,6 +9392,19 @@
       }
     });
   }
+
+  // ---------- look: the phone as the Claude iOS app ----------
+  // The iOS app keeps a message's own buttons (Rewind to here) out of the way until the message is
+  // tapped; a phone has no hover to bring them up, so a tap on your message shows them, another hides them.
+  thread.addEventListener('click', (e) => {
+    if (!phoneUI() || e.target.closest('button, a, .msg-actions')) return;
+    const m = e.target.closest('.msg.user'); if (!m) return;
+    const was = m.classList.contains('tapped');
+    thread.querySelectorAll('.msg.user.tapped').forEach((x) => x.classList.remove('tapped'));
+    if (!was) m.classList.add('tapped');
+  });
+  // The iOS app's menu button is two lines, the lower one shorter.
+  { const b = $('#sidebar-open'); if (b) b.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M3.5 7h13M3.5 13h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>'; }
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.

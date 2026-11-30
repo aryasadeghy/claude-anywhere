@@ -121,8 +121,8 @@ async function main() {
     const ov = await page.$eval('#search-win', (n) => { const r = n.getBoundingClientRect(); return [getComputedStyle(n).position, Math.round(r.width), Math.round(r.height), getComputedStyle(n).backgroundColor]; });
     check(label + ': the window is a full-screen dimmed overlay', ov[0] === 'fixed' && ov[1] === vw && ov[2] === vh && ov[3] === 'rgba(0, 0, 0, 0.45)', JSON.stringify(ov));
     const card = await rect(page, '.sw-card'), head = await rect(page, '.sw-head'), tab = await rect(page, '.sw-tab'), srow = await rect(page, '.sw-row'), foot = await rect(page, '.sw-foot');
-    check(label + ': card is wide, 16px radius', card.w >= Math.min(640, vw * 0.9) - 2 && card.w <= 642 && card.br === '16px', JSON.stringify(card));
-    check(label + ': input row 52px, tab 15px/8px radius, row 28px/14px, footer 40px', head.h === 52 && tab.fs === '15px' && tab.br === '8px' && srow.h === 28 && srow.fs === '14px' && foot.h === 40, JSON.stringify([head, tab, srow, foot]));
+    check(label + ': card is 540px (Desktop: about 54% of a 1000px window), 16px radius', card.w >= Math.min(540, vw * 0.9) - 2 && card.w <= 542 && card.br === '16px', JSON.stringify(card));
+    check(label + ': input row 52px, tab 13px/8px radius, row 26px/13px, footer 40px', head.h === 52 && tab.fs === '13px' && tab.br === '8px' && srow.h === 26 && srow.fs === '13px' && foot.h === 40, JSON.stringify([head, tab, srow, foot]));
     check(label + ': the tabs are All, Artifacts, Sessions, Code, Projects, Scheduled', (await page.$$eval('.sw-tab', (ns) => ns.map((n) => n.textContent))).join('|') === 'All|Artifacts|Sessions|Code|Projects|Scheduled');
     const recents = await winRows(page);
     check(label + ': Recents lists sessions of both places, newest first, then the action', recents[0] === 'Plant the tomatoes' && recents.includes('Ideas for a reading nook') && recents.includes('Translate a recipe') && recents.at(-1) === 'New session', recents.join('|'));
