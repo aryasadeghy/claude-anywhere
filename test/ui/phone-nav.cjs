@@ -201,7 +201,7 @@ async function main() {
     await page.click('#account-menu >> text=Settings…');
     check('desktop: Settings is the two-column window', await until(async () => await page.isVisible('#settings-modal .set-nav') && await page.isVisible('.set-pane.on')) && !(await page.isVisible('#set-home')));
     const card = await page.$eval('#settings-modal .set-card', (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
-    check('desktop: ...at its usual size', card[0] > 900 && card[0] <= 980 && card[1] <= 660, card.join('x'));
+    check('desktop: ...at the size of the Desktop window, 78% of the window wide and up to 86% tall', card[0] > 900 && card[0] <= 1042 && card[1] <= 760, card.join('x'));
     await page.screenshot({ path: path.join(SHOTS, 'phone-nav-desktop-settings.png') });
     check('desktop: no errors in the app', !errors.length, errors.join(' | '));
     await browser.close();
