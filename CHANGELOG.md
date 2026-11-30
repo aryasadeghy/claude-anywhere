@@ -7,7 +7,40 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop's sidebar list and search window.** On a desktop-width window the sidebar leads with New,
+  Search, Artifacts, Plugins and More, as Claude Desktop does, and Ctrl+K (Cmd+K) opens a search window
+  over sessions, transcripts, artifacts, projects and scheduled tasks, with Desktop's tabs and keys.
+- **Artifacts and Plugins as pages of their own** (`#/artifacts`, `#/plugins`). Artifacts: type pills,
+  search, sort, grid or list, "Make something new" tiles that start a chat with the request begun, and cards
+  with a live preview. Plugins: search, All / Connectors / Skills, Enabled only, an Add menu, and a row with a
+  menu for each connector, plugin and skill. A phone keeps the drawer's Artifacts list and the Settings sheet.
+- **The Browser as Desktop draws it.** Tabs (each a page of its own in the real browser), an empty tab that
+  says "Browse the web", an expand toggle, and a "⋯" menu with Open in browser, Copy link, Save screenshot,
+  Add screenshot to message, Viewport (Responsive, Desktop, Tablet, Phone) and Clear browsing data.
+- **The session title is a menu**: Open in, Rename, Fork, Copy link, Transcript view, Archive and Delete,
+  with their keys working while it is open.
+
+### Changed
+
+- **The desktop window as Claude Desktop draws it now**, matched against its screens: the sidebar a step
+  lighter than the conversation with sessions grouped by project (the new default) and no ring before an
+  idle one; the box one slim row (+, the words, the microphone, the arrow once there is something to send);
+  under it the computer and folder on the left and the model, mode and context ring on the right; a new Code
+  session shows a card for where it runs instead of the greeting, with "What's new" at the top; one panel
+  button lists the panes; menus and the search window are raised sheets.
+- The command palette moved from Ctrl+K to Ctrl+Shift+P on desktop (Ctrl+K still opens it on a phone);
+  Scheduled and the group, sort and filter menu are under More. The Browser's Home, Open in browser, Phone
+  size and Capture buttons moved into its "⋯" menu. The topbar is 44px on a desktop-width window.
+
 ## [0.15.4] — 2026-11-29
+
+### Added
+
+- **Chat and Code, Claude's two places.** A Chat | Code switch in the sidebar's title strip: Chat lists the
+  chats with no folder and New starts one, Code lists the sessions in a project. On a phone the drawer's
+  Chats and Code rows are the switch.
 
 ## [0.15.3] — 2026-11-29
 

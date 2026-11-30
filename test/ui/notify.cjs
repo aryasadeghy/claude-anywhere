@@ -234,8 +234,8 @@ async function main() {
   check('nothing matching says so', (await page.textContent('#sc-list')).includes('No matching shortcuts'));
   await page.keyboard.press('Escape');
   check('Esc closes it', await until(async () => !(await page.isVisible('#shortcuts-modal .sc-card')), 3000));
-  await page.keyboard.press('Control+k');
-  check('what it lists works: Ctrl+K opens the palette', await until(() => page.isVisible('#palette:not(.hidden)'), 3000));
+  await page.keyboard.press('Control+Shift+P');
+  check('what it lists works: Ctrl+Shift+P opens the palette', await until(() => page.isVisible('#palette:not(.hidden)'), 3000));
   await page.fill('#palette-input', 'keyboard');
   check('the palette offers it too', await until(async () => (await page.$$eval('#palette-list .nm', (ns) => ns.map((n) => n.textContent))).includes('Keyboard shortcuts'), 3000));
   await page.keyboard.press('Escape');

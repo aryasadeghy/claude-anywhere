@@ -1171,6 +1171,7 @@
     app.classList.toggle('place-chat', chat);
     for (const b of document.querySelectorAll('[data-place]')) { const on = b.dataset.place === state.place; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
     $('#new-chat-label').textContent = chat ? 'New chat' : 'New session';
+    if (typeof paintStart === 'function') try { paintStart(); } catch {} // declared further down; the first paint runs before it exists
     const pn = document.querySelector('#ph-new span'); if (pn) pn.textContent = chat ? 'New chat' : 'New session';
   }
   for (const b of document.querySelectorAll('#place-switch [data-place]')) b.addEventListener('click', () => { const m = b.dataset.place; if (m === state.place && !state.current) return; setPlace(m); if (state.current) location.hash = '#/'; });
@@ -2091,13 +2092,18 @@
   $('#sb-close').addEventListener('click', () => $('#session-bar').classList.add('hidden'));
   $('#sb-pr').addEventListener('click', () => { input.value = 'Create a pull request for the current changes: commit what is uncommitted with a clear message, push the branch, and open the PR with a title and a short description.'; input.dispatchEvent(new Event('input')); submit(); });
 
+  // The ⋮ menu and the title's menu do the same four things; one copy each.
+  async function sessionRename(s) { const t = prompt('Session name', s?.title || ''); if (t && t.trim()) { try { await api(`/sessions/${state.current}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); $('#chat-title').textContent = t.trim(); loadSessions(); } catch (e) { alert(e.message); } } }
+  async function sessionFork() { try { const r = await api(`/sessions/${state.current}/fork`, { method: 'POST', body: JSON.stringify({}) }); await loadSessions(); location.hash = '#/s/' + r.sessionId; } catch (e) { alert(e.message); } }
+  async function sessionArchive(s) { try { await api(`/sessions/${state.current}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s?.archived }) }); await loadSessions(); if (!s?.archived) location.hash = '#/'; } catch (e) { alert(e.message); } }
+  async function sessionDelete() { if (!confirm('Delete this session? It moves to the trash and can be put back from Deleted sessions.')) return; try { await api(`/sessions/${state.current}`, { method: 'DELETE' }); await loadSessions(); location.hash = '#/'; } catch (e) { alert(e.message); } }
   function renderSessionMenu(m) {
     m.innerHTML = '';
     const s = state.sessions.find((x) => x.id === state.current) || {};
     // The phone has no row under the box: the model is picked from here (permission mode from +).
     if (window.matchMedia('(max-width: 860px)').matches) m.appendChild(item('Model', $('#model-label').textContent, false, () => { m.classList.add('hidden'); setTimeout(() => $('#model-btn').click()); }));
-    m.appendChild(item('Rename', '', false, async () => { m.classList.add('hidden'); const t = prompt('Session name', s.title || ''); if (t && t.trim()) { try { await api(`/sessions/${state.current}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); $('#chat-title').textContent = t.trim(); loadSessions(); } catch (e) { alert(e.message); } } }, { hint: 'R' }));
-    m.appendChild(item('Fork', '', false, async () => { m.classList.add('hidden'); try { const r = await api(`/sessions/${state.current}/fork`, { method: 'POST', body: JSON.stringify({}) }); await loadSessions(); location.hash = '#/s/' + r.sessionId; } catch (e) { alert(e.message); } }, { hint: 'F' }));
+    m.appendChild(item('Rename', '', false, () => { m.classList.add('hidden'); sessionRename(s); }, { hint: 'R' }));
+    m.appendChild(item('Fork', '', false, () => { m.classList.add('hidden'); sessionFork(); }, { hint: 'F' }));
     m.appendChild(item('Changes', '', false, () => { m.classList.add('hidden'); openChanges(); }));
     m.appendChild(item('Files', 'Look through this session\'s folder', false, () => { m.classList.add('hidden'); openFiles(); }));
     m.appendChild(item('Artifacts', 'Pages and documents Claude made, with their versions', artOpen, () => { m.classList.add('hidden'); openArtifacts(); }));
@@ -2121,8 +2127,8 @@
       setAwake(AWAKE[(AWAKE.findIndex((a) => a[0] === awakeMode) + 1) % AWAKE.length][0]);
     }));
     m.appendChild(el('div', 'menu-sep'));
-    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, async () => { m.classList.add('hidden'); try { await api(`/sessions/${state.current}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s.archived }) }); await loadSessions(); if (!s.archived) location.hash = '#/'; } catch (e) { alert(e.message); } }, { hint: 'A' }));
-    const del = item('Delete', '', false, async () => { m.classList.add('hidden'); if (!confirm('Delete this session? It moves to the trash and can be put back from Deleted sessions.')) return; try { await api(`/sessions/${state.current}`, { method: 'DELETE' }); await loadSessions(); location.hash = '#/'; } catch (e) { alert(e.message); } }, { hint: 'D' });
+    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, () => { m.classList.add('hidden'); sessionArchive(s); }, { hint: 'A' }));
+    const del = item('Delete', '', false, () => { m.classList.add('hidden'); sessionDelete(); }, { hint: 'D' });
     del.classList.add('danger'); m.appendChild(del);
   }
   menuFor('#session-menu-btn', '#session-menu', renderSessionMenu);
@@ -4607,8 +4613,8 @@
     // The frames cannot send our token, so the server hands out a cookie of their own first.
     try { await grant(); } catch (e) { note(e.message); }
     await rvCheck();
-    if (pv.cwd === (state.cwd || '') && pv.tabs.length) return activate(pv.active || pv.tabs[0]);
-    await showProject(auto);
+    if (pv.cwd === (state.cwd || '') && pv.tabs.length) activate(pv.active || pv.tabs[0]); else await showProject(auto);
+    if (pv.active?.kind === 'blank' && !isPhone() && document.activeElement !== pvAddr) pvAddr.focus();
   }
   // Each project keeps its own tabs, and the pane shows the project in front - following it
   // when another session's comes forward, since the pane can open before a session loading
@@ -4635,7 +4641,7 @@
   function pvFollow() { if (previewOpen && pv.cwd !== (state.cwd || '')) showProject(); }
   function closePreview() {
     if (mini?.kind === 'preview') restoreMini();
-    previewOpen = false; pvPanel.classList.add('hidden'); app.classList.remove('panel-open');
+    previewOpen = false; pvPanel.classList.add('hidden'); app.classList.remove('panel-open', 'pv-expanded');
     // Closed, a page stops: no hot-reload socket or timers running behind the chat.
     for (const t of pv.tabs) { t.frame?.remove(); t.frame = null; }
   }
@@ -4735,11 +4741,13 @@
     paintTabs(); if (t === pv.active) paintBar(); pvSave();
   });
 
+  const PV_GLOBE = '<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 10h14M10 3a11 11 0 0 1 0 14M10 3a11 11 0 0 0 0 14" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
   function paintTabs() {
     pvTabsEl.innerHTML = '';
     for (const t of pv.tabs) {
       const b = el('div', 'pv-tab' + (t === pv.active ? ' on' : ''));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(t === pv.active)); b.title = tabAddr(t) || tabTitle(t);
+      const fav = el('span', 'pv-fav' + (t.pageLoading ? ' loading' : '')); fav.innerHTML = PV_GLOBE; b.appendChild(fav);
       const name = el('span', 'pv-tab-name', tabTitle(t)); name.dir = 'auto'; b.appendChild(name);
       const x = el('button', 'pv-tab-x'); x.type = 'button'; x.title = 'Close tab'; x.setAttribute('aria-label', 'Close tab');
       x.innerHTML = '<svg viewBox="0 0 20 20" width="11" height="11"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -4768,22 +4776,20 @@
     $('#pv-home').disabled = !(t && t.kind === 'server');
     $('#pv-reload').disabled = !(t && t.kind !== 'blank');
     $('#pv-open').disabled = !(t && t.kind !== 'blank' && outsideUrl(t));
-    rvPaint(t);
+    rvPaint(t); pvStage.dataset.vp = !pv.real && t?.vp ? t.vp : '';
   }
   // A new tab starts here: what this computer is serving, one click away.
   function showStart() {
     let s = pvStage.querySelector('.pv-start');
     if (!s) { s = el('div', 'pv-start'); pvStage.appendChild(s); }
     s.classList.remove('hidden'); s.innerHTML = '';
-    s.appendChild(el('div', 'pv-start-title', 'Open a page'));
-    s.appendChild(el('div', 'muted small', 'A dev server running on this computer, a file from the project (an HTML page, a PDF), or a port like 5173.'));
+    const em = el('div', 'pv-empty'); const gl = el('div', 'pv-empty-globe'); gl.innerHTML = PV_GLOBE.replace(/16/g, '28'); em.appendChild(gl);
+    em.appendChild(el('div', 'pv-empty-title', 'Browse the web')); em.appendChild(el('div', 'pv-empty-sub', 'Type a URL to open a site.')); s.appendChild(em);
     const list = el('div', 'pv-start-list'); s.appendChild(list);
-    list.appendChild(el('div', 'muted small', 'Looking for servers…'));
     loadPorts().then(() => {
       if (pv.active?.kind !== 'blank') return;
       list.innerHTML = '';
       const shown = pvPorts.filter((p) => p.serves);
-      if (!shown.length) list.appendChild(el('div', 'muted small', 'Nothing on this computer is serving a page yet. Start the dev server, or ask Claude to.'));
       for (const p of shown) {
         const b = el('button', 'pv-start-item'); b.type = 'button';
         b.appendChild(el('span', 'pv-start-port', 'localhost:' + p.port));
@@ -4949,7 +4955,7 @@
   const rvCoarse = window.matchMedia('(pointer: coarse)').matches;
   function rvCheck() {
     if (!rvChecked) rvChecked = api('/browser/status').then((r) => { pv.real = !!r.available; }).catch(() => { rvChecked = null; });
-    return rvChecked.then(() => { pvPanel.classList.toggle('rv-on', pv.real); if (pv.real) pvAddr.placeholder = 'localhost:5173, a file, or a web address'; return pv.real; });
+    return rvChecked.then(() => { pvPanel.classList.toggle('rv-on', pv.real); return pv.real; });
   }
   const rvHost = (u) => { try { return new URL(u).host; } catch { return u || ''; } };
   // What the browser says the tab is now, in the pane's own terms; a blank page says nothing.
@@ -5021,7 +5027,7 @@
         t.pageLoading = !!m.loading;
         paintTabs(); if (t === pv.active) paintBar(); pvSave();
       } else if (m.t === 'viewport') {
-        vp = m; f.classList.toggle('emu', !!m.emu); t.emu = m.emu; if (t === pv.active) rvPaint(t);
+        vp = m; f.classList.toggle('emu', !!m.emu); t.emu = m.emu; if (!m.emu) t.vpName = ''; if (t === pv.active) rvPaint(t);
       } else if (m.t === 'newtab') {
         // A page that opens a window (target=_blank, window.open) gets a tab of the pane.
         if (pv.tabs.some((x) => x.rt?.id === m.id)) return;
@@ -5147,7 +5153,7 @@
     $('#pv-device').setAttribute('aria-pressed', String(!!t?.emu));
   }
   // Phone size: the tab laid out as a 390 x 844 phone, shown whole inside the pane.
-  $('#pv-device').addEventListener('click', () => { const t = pv.active; t?.frame?._rv?.emu(t.emu ? null : 'phone'); });
+  $('#pv-device').addEventListener('click', () => { const t = pv.active; if (t) t.vpName = t.emu ? '' : 'phone'; t?.frame?._rv?.emu(t.emu ? null : 'phone'); });
   $('#pv-kbd').addEventListener('click', () => pv.active?.frame?._rv?.keyboard());
   // Capture screenshot: the page as the browser drew it, into the message, ready to mark up.
   $('#pv-capture').addEventListener('click', async () => {
@@ -5170,6 +5176,125 @@
     }
     if (pv.active !== t || !t.frame) activate(t);
   }
+
+  // ---------- p5-c: the Browser's expand toggle and ⋯ menu, and the session title's menu ----------
+  // One row builder for both menus: a label, what is set now (muted) or a key hint at the right,
+  // and a chevron when it opens a submenu. Rows are 32px; a disabled one stays in view, muted.
+  const P5_CHEV = '<svg viewBox="0 0 20 20" width="12" height="12"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function p5Row(label, { hint = '', right = '', danger = false, disabled = false, sel = false, key = '', onPick } = {}) {
+    const b = el('button', 'menu-item p5-row' + (danger ? ' danger' : '') + (sel ? ' on' : '')); b.type = 'button'; b.disabled = disabled; b.setAttribute('role', 'menuitem');
+    if (key) b.dataset.key = key;
+    b.appendChild(el('span', 'p5-l', label));
+    if (right) b.appendChild(el('span', 'p5-r', right));
+    if (hint) b.appendChild(el('span', 'p5-h', hint));
+    if (sel) { const c = el('span', 'p5-check'); c.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; b.appendChild(c); }
+    if (onPick) b.addEventListener('click', (e) => { e.stopPropagation(); onPick(e); });
+    return b;
+  }
+  // A row with a submenu beside it: opens on hover with a mouse, on a tap or Enter otherwise.
+  function p5Sub(label, right, build, { disabled = false } = {}) {
+    const w = el('div', 'menu-subwrap');
+    const b = p5Row(label, { right, disabled }); b.classList.add('has-sub'); b.setAttribute('aria-haspopup', 'menu');
+    const c = el('span', 'p5-chev'); c.innerHTML = P5_CHEV; b.appendChild(c);
+    const sub = el('div', 'menu-sub'); sub.setAttribute('role', 'menu'); build(sub);
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (!disabled) w.classList.toggle('open'); });
+    w.append(b, sub); return w;
+  }
+  const p5Sep = () => el('div', 'menu-sep');
+
+  // --- the Browser pane ---
+  const pvExp = $('#pv-expand'), pvMoreBtn = $('#pv-more'), pvMoreMenu = $('#pv-more-menu');
+  // Expanded, the pane takes the whole main area and the chat steps aside; Esc or the button gives it back.
+  function setPvExpanded(on) {
+    app.classList.toggle('pv-expanded', on); pvExp.setAttribute('aria-pressed', String(on)); pvExp.title = pvExp.ariaLabel = on ? 'Collapse' : 'Expand';
+    pvExp.innerHTML = on
+      ? '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M16 8h-4V4M4 12h4v4M12 8l4.5-4.5M8 12l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      : '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5l-4.5 4.5M4.5 15.5L9 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  pvExp.addEventListener('click', () => setPvExpanded(!app.classList.contains('pv-expanded')));
+  $('#pv-min').addEventListener('click', () => setPvExpanded(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !app.classList.contains('pv-expanded') || !previewOpen) return;
+    if (document.activeElement === pvAddr || !pvMoreMenu.classList.contains('hidden')) return; // those take their own Escape first
+    e.stopImmediatePropagation(); setPvExpanded(false); // an Escape that closes something is not half of the double Escape that rewinds
+  }, true);
+  const PV_VIEWPORTS = [['responsive', 'Responsive', null], ['desktop', 'Desktop', 1280], ['tablet', 'Tablet', 768], ['phone', 'Phone', 390]];
+  const pvViewportOf = (t) => (pv.real ? (t?.emu ? t.vpName || 'custom' : 'responsive') : t?.vp || 'responsive');
+  function setViewport(t, name) {
+    if (!t) return;
+    if (pv.real) { if (!t.frame?._rv) return; t.vpName = name === 'responsive' ? '' : name; t.frame._rv.emu(name === 'responsive' ? null : name); }
+    else { t.vp = name === 'responsive' ? '' : name; pvStage.dataset.vp = t.vp; }
+  }
+  // The address a page could be opened at from outside this app, or ''.
+  const pvLink = (t) => (!t || t.kind === 'blank' ? '' : t.kind === 'web' ? t.url || '' : t.kind === 'server' ? 'http://localhost:' + t.port + (t.path || '/') : outsideUrl(t) || t.file || '');
+  async function pvSaveShot(t) {
+    try {
+      const r = await api('/browser/tabs/' + encodeURIComponent(t.rt.id) + '/screenshot?format=png');
+      const a = el('a'); a.href = r.dataUrl; a.download = ((tabTitle(t) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'page') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); toast('Screenshot saved.');
+    } catch (e) { note(e.message); }
+  }
+  async function pvClearData() {
+    if (!confirm('Clear browsing data? Cookies and site data in this Browser are removed, so you will be signed out of the sites you signed in to here.')) return;
+    try { await api('/browser/clear', { method: 'POST', body: JSON.stringify({ session: state.current || '' }) }); toast('Browsing data cleared.'); $('#pv-reload').click(); }
+    catch (e) { note(e.message); }
+  }
+  function renderPvMore(m) {
+    m.innerHTML = '';
+    const t = pv.active, live = !!(t && t.kind !== 'blank'), shut = () => m.classList.add('hidden');
+    m.appendChild(p5Row('Open in browser', { disabled: !(live && pvLink(t)), onPick: () => { shut(); openExternal(t.kind === 'web' || t.kind === 'blank' ? t.url : outsideUrl(t)); } }));
+    m.appendChild(p5Row('Copy link', { disabled: !(live && pvLink(t)), onPick: () => { shut(); copyText(pvLink(t), 'Link copied'); } }));
+    m.appendChild(p5Row('Save screenshot', { disabled: !(pv.real && live && t.rt?.id), onPick: () => { shut(); pvSaveShot(t); } }));
+    m.appendChild(p5Row('Add screenshot to message', { disabled: !(pv.real && live && t.rt?.id), onPick: () => { shut(); $('#pv-capture').click(); } }));
+    m.appendChild(p5Row('Home page', { disabled: t?.kind !== 'server', onPick: () => { shut(); $('#pv-home').click(); } }));
+    m.appendChild(p5Sep());
+    const cur = pvViewportOf(t);
+    m.appendChild(p5Sub('Viewport', (PV_VIEWPORTS.find((v) => v[0] === cur) || ['', 'Custom'])[1], (sub) => {
+      for (const [id, name] of PV_VIEWPORTS) sub.appendChild(p5Row(name, { sel: id === cur, disabled: !live && id !== 'responsive', onPick: () => { shut(); setViewport(t, id); } }));
+    }, { disabled: !live }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row('Clear browsing data', { danger: true, disabled: !pv.real, onPick: () => { shut(); pvClearData(); } }));
+  }
+  menuFor('#pv-more', '#pv-more-menu', renderPvMore);
+
+  // --- the session title's menu ---
+  const ctBtn = $('#chat-title-btn'), ctMenu = $('#title-menu');
+  function renderTitleMenu(m) {
+    m.innerHTML = '';
+    const s = state.sessions.find((x) => x.id === state.current) || {}, shut = () => m.classList.add('hidden');
+    m.appendChild(p5Sub('Open in', '', (sub) => {
+      sub.appendChild(p5Row('Editor', { disabled: !state.cwd, onPick: () => { shut(); openInEditor(state.cwd); } }));
+      sub.appendChild(p5Row('Terminal', { disabled: !state.cwd, onPick: () => { shut(); openTerminalAt(state.cwd); } }));
+      sub.appendChild(p5Row('Files', { onPick: () => { shut(); openFiles(); } }));
+    }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row('Rename', { hint: 'R', key: 'r', onPick: () => { shut(); sessionRename(s); } }));
+    m.appendChild(p5Row('Fork', { hint: 'F', key: 'f', onPick: () => { shut(); sessionFork(); } }));
+    m.appendChild(p5Row('Copy link', { hint: 'C', key: 'c', onPick: () => { shut(); copyText(location.origin + location.pathname + '#/s/' + state.current, 'Link copied'); } }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Sub('Transcript view', TRANSCRIPT_VIEWS.find((v) => v[0] === state.transcriptView)?.[1] || 'Normal', (sub) => {
+      for (const [id, name] of TRANSCRIPT_VIEWS) sub.appendChild(p5Row(name, { sel: id === state.transcriptView, onPick: () => { shut(); if (id !== state.transcriptView) { explicitTranscriptView = id; openSession(state.current); } } }));
+    }));
+    m.appendChild(p5Sep());
+    m.appendChild(p5Row(s.archived ? 'Unarchive' : 'Archive', { hint: 'A', key: 'a', onPick: () => { shut(); sessionArchive(s); } }));
+    m.appendChild(p5Row('Delete', { hint: 'D', key: 'd', danger: true, onPick: () => { shut(); sessionDelete(); } }));
+  }
+  // Only a desktop-width window with a session open has a menu behind the title; elsewhere it is the plain title it was.
+  ctBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isPhone() || !state.current) return;
+    const open = ctMenu.classList.contains('hidden');
+    document.querySelectorAll('.menu').forEach((x) => x.classList.add('hidden'));
+    if (open) { renderTitleMenu(ctMenu); ctMenu.classList.remove('hidden'); }
+  });
+  document.addEventListener('click', (e) => { if (!ctMenu.contains(e.target)) ctMenu.classList.add('hidden'); });
+  // The letters on the right of the rows work while the menu is open.
+  document.addEventListener('keydown', (e) => {
+    if (ctMenu.classList.contains('hidden') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); ctMenu.classList.add('hidden'); return; }
+    const row = ctMenu.querySelector('.p5-row[data-key="' + e.key.toLowerCase() + '"]');
+    if (row && !row.disabled) { e.preventDefault(); row.click(); }
+  }, true);
 
   // ---------- screen: this PC's remote desktop and the Android emulator, in one pane ----------
   // lib/screen.mjs streams a display of the PC running the server, lib/android.mjs an emulator's
@@ -6703,6 +6828,7 @@
   // the button sends again (that task has its own Stop in the tasks panel).
   function paintSendButton() {
     const hasText = !!$('#input').value.trim() || pending.length > 0;
+    $('#composer').classList.toggle('has-text', hasText); // Desktop's box shows the send arrow only when there is something to send
     $('#send').classList.toggle('running', state.answering && !hasText);
     $('#send').title = state.answering && !hasText ? 'Stop' : state.answering ? 'Send (queued until Claude finishes)' : 'Send';
   }
@@ -8188,7 +8314,9 @@
   document.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || $('#app').classList.contains('hidden')) return;
     const k = e.key.toLowerCase();
-    if (k === 'k') { e.preventDefault(); pal.classList.contains('hidden') ? openPalette() : closePalette(); }
+    // Ctrl+K is the search window now, as in Desktop; the command palette moved to Ctrl+Shift+P (and stays Ctrl+K on a phone, which has no window).
+    if (k === 'k' && !e.shiftKey && !isPhone()) { e.preventDefault(); srch.open ? swClose() : openSearchWin(); }
+    else if (k === 'p' && e.shiftKey || (k === 'k' && isPhone())) { e.preventDefault(); pal.classList.contains('hidden') ? openPalette() : closePalette(); }
     // With a session open, Ctrl/Cmd+F finds in it instead; the sidebar's own search moves to
     // Shift+F there (still on its button too). With none open, F keeps finding a session.
     else if (k === 'f' && state.current && !e.shiftKey) { e.preventDefault(); openFind(); }
@@ -8330,7 +8458,7 @@
   // handled somewhere in this file is not listed.
   const SHORTCUTS = [
     ['General', [
-      ['Mod+K', 'Open the command palette'], ['Mod+/', 'Show keyboard shortcuts'], ['Mod+N', 'New session'], ['Mod+B', 'Show or hide the sidebar'],
+      ['Mod+K', 'Search'], ['Mod+Shift+P', 'Open the command palette'], ['Mod+/', 'Show keyboard shortcuts'], ['Mod+N', 'New session'], ['Mod+B', 'Show or hide the sidebar'],
       ['Mod+F', 'Find in this session (search sessions when none is open)'], ['Mod+Shift+F', 'Search sessions, while a session is open'],
       ['Mod+Shift+B', 'Open or close the Browser'], ['Mod+`', 'Open or close the terminal'], ['Mod+U', 'Attach files to the message'],
     ]],
@@ -8693,6 +8821,468 @@
   window.matchMedia('(max-width: 860px)').addEventListener?.('change', () => { phonePlaceholder(); if (!phoneW()) closeSheet(); });
   phonePlaceholder();
 
+  // ---------- p5-a: the sidebar's own list of places, and the search window ----------
+  // Desktop's sidebar leads with New, Search, Artifacts, Plugins and More, then the sessions.
+  // The phone keeps its drawer (#ph-nav); this list and the window are hidden there.
+  const NAV_ICO = {
+    new: '<path d="M10 4.5v11M4.5 10h11"/>',
+    search: '<circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L16.5 16.5"/>',
+    artifacts: '<rect x="3" y="7" width="9" height="9" rx="2.2"/><path d="M8 7V5.2A2.2 2.2 0 0 1 10.2 3H14.8A2.2 2.2 0 0 1 17 5.2V9.8A2.2 2.2 0 0 1 14.8 12H12"/>',
+    plugins: '<path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5 6.5h10V10a5 5 0 0 1-10 0V6.5z"/><path d="M10 15v2.5"/>',
+    more: '<circle cx="4.5" cy="10" r="1.1"/><circle cx="10" cy="10" r="1.1"/><circle cx="15.5" cy="10" r="1.1"/>',
+    clock: '<circle cx="10" cy="10.5" r="6.5"/><path d="M10 7.2v3.4l2.2 1.3" stroke-linecap="round"/>',
+    code: '<path d="M6.5 6L2.5 10l4 4M13.5 6l4 4-4 4M11.3 3.5L8.7 16.5"/>',
+    chat: '<path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/>',
+    doc: '<path d="M5.5 2.8h6l3.5 3.5v10.9H5.5z"/><path d="M11.5 2.8v3.5H15M7.8 10h4.4M7.8 13h4.4"/>',
+    folder: '<path d="M2.8 5.5a1.2 1.2 0 0 1 1.2-1.2h3.6l1.6 1.8H16a1.2 1.2 0 0 1 1.2 1.2v7.4a1.2 1.2 0 0 1-1.2 1.2H4a1.2 1.2 0 0 1-1.2-1.2z"/>',
+  };
+  const navSvg = (k, px = 18) => `<svg viewBox="0 0 20 20" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${NAV_ICO[k]}</svg>`;
+  const searchKeyName = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl+K';
+  const sideNav = el('nav', 'side-nav'); sideNav.id = 'side-nav'; sideNav.setAttribute('aria-label', 'Places');
+  const sideRow = (key, label, run, tip) => {
+    const b = el('button', 'side-row'); b.type = 'button'; b.dataset.row = key; b.innerHTML = navSvg(key) + '<span></span>'; b.lastChild.textContent = label;
+    if (tip) b.title = tip; b.addEventListener('click', run); sideNav.appendChild(b); return b;
+  };
+  sideRow('new', 'New', () => { if (state.current || location.hash !== '#/') location.hash = '#/'; else openNew(); });
+  sideRow('search', 'Search', () => openSearchWin(), 'Search (' + searchKeyName + ')');
+  sideRow('artifacts', 'Artifacts', () => { location.hash = '#/artifacts'; });
+  sideRow('plugins', 'Plugins', () => { location.hash = '#/plugins'; });
+  const sideMore = sideRow('more', 'More', () => {});
+  const moreMenu = el('div', 'menu hidden'); moreMenu.id = 'more-menu'; $('#filter-menu').after(moreMenu);
+  $('.new-row').after(sideNav);
+  menuFor('.side-row[data-row="more"]', '#more-menu', (m) => {
+    const r = sideMore.getBoundingClientRect(), s = $('#sidebar').getBoundingClientRect();
+    m.style.top = Math.round(r.bottom - s.top + 4) + 'px'; m.style.bottom = 'auto'; m.style.insetInlineStart = '6px'; m.style.insetInlineEnd = '6px'; m.style.minWidth = '0';
+    m.innerHTML = '';
+    m.appendChild(item('Scheduled', 'Tasks that run on their own', false, () => { m.classList.add('hidden'); openScheduled(); }, { icon: navSvg('clock', 16) }));
+    m.appendChild(item('Group, sort and filter…', '', false, (e) => { e.stopPropagation(); m.classList.add('hidden'); filterAnchor = sideMore; $('#filter-btn').click(); }));
+    m.appendChild(item('Deleted sessions…', 'Put one back', false, (e) => { e.stopPropagation(); m.classList.add('hidden'); openTrash(); }));
+  });
+  // Which row is lit follows the page: the new-session page is the app's own "new" state, the
+  // others follow the hash (their pages are built apart from this list).
+  function paintSideNav() {
+    const h = location.hash;
+    const on = h.startsWith('#/artifacts') ? 'artifacts' : h.startsWith('#/plugins') ? 'plugins' : (app.classList.contains('new') && !state.current ? 'new' : '');
+    for (const b of sideNav.children) b.classList.toggle('on', b.dataset.row === on);
+  }
+  window.addEventListener('hashchange', () => setTimeout(paintSideNav, 0));
+  new MutationObserver(paintSideNav).observe(app, { attributes: true, attributeFilter: ['class'] });
+  paintSideNav();
+
+  // The search window: sessions of both places, artifacts, projects and scheduled tasks in one
+  // list; the transcripts are read after a pause, like the sidebar's "Search inside".
+  const SW_TABS = [['all', 'All'], ['artifacts', 'Artifacts'], ['sessions', 'Sessions'], ['code', 'Code'], ['projects', 'Projects'], ['scheduled', 'Scheduled']];
+  const srch = { open: false, q: '', tab: 'all', at: 0, rows: [], hits: [], reading: false, arts: [], routines: [], seq: 0, timer: null };
+  const swEl = el('div', 'sw hidden'); swEl.id = 'search-win';
+  swEl.innerHTML = '<div class="sw-card" role="dialog" aria-label="Search"><div class="sw-head"><input id="sw-input" type="text" placeholder="Search" autocomplete="off" spellcheck="false" /><button type="button" class="icon-btn sw-x" aria-label="Close" title="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div><div class="sw-tabs" role="tablist"></div><div class="sw-list"></div><div class="sw-foot"></div></div>';
+  document.body.appendChild(swEl);
+  const swInput = $('#sw-input'), swList = $('.sw-list', swEl), swTabs = $('.sw-tabs', swEl);
+  for (const [id, name] of SW_TABS) { const b = el('button', 'sw-tab', name); b.type = 'button'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.addEventListener('click', () => { swSetTab(id); swInput.focus(); }); swTabs.appendChild(b); }
+  {
+    const f = $('.sw-foot', swEl), chip = (label, keys) => { const s = el('span', 'sw-hint'); s.appendChild(document.createTextNode(label + ' ')); for (const k of keys) s.appendChild(el('kbd', null, k)); return s; };
+    const r = chip('Compose', ['Tab']); r.classList.add('sw-right');
+    f.append(chip('Close', ['Esc']), chip('Change type', ['←', '→']), chip('Actions', ['⌥↵']), r);
+  }
+  const swHas = (text, q) => (text || '').toLowerCase().includes(q);
+  const swSessionRow = (s, sub) => ({ kind: 'session', s, icon: s.chat ? 'chat' : 'code', title: s.title || 'Untitled', project: s.chat ? '' : (s.project || ''), sub, run: () => { location.hash = '#/s/' + s.id; } });
+  function swBuild() {
+    const q = srch.q.trim().toLowerCase(), all = srch.tab === 'all', cap = all ? 6 : 50;
+    const sections = [];
+    const sessions = state.sessions.filter((s) => !s.archived || state.view.archived);
+    if (all || srch.tab === 'sessions' || srch.tab === 'code') {
+      const pool = (srch.tab === 'code' ? sessions.filter((s) => !s.chat) : sessions).slice().sort((a, b) => b.lastModified - a.lastModified);
+      const titled = q ? pool.filter((s) => swHas(s.title, q) || (!s.chat && swHas(s.project, q))) : pool;
+      sections.push([q ? (srch.tab === 'code' ? 'Code' : 'Sessions') : 'Recents', titled.slice(0, all && !q ? 8 : cap).map((s) => swSessionRow(s))]);
+      if (q) {
+        const seen = new Set(titled.map((s) => s.id));
+        const inTr = srch.hits.map((h) => ({ h, s: pool.find((s) => s.id === h.id) })).filter((x) => x.s && !seen.has(x.s.id)).slice(0, cap).map(({ h, s }) => swSessionRow(s, ((h.snippets || [])[0] && (h.snippets[0].text || h.snippets[0])) || ''));
+        if (inTr.length) sections.push(['In transcripts', inTr]);
+      }
+    }
+    if (all || srch.tab === 'artifacts') {
+      const rows = srch.arts.filter((a) => !q || swHas(a.title, q)).slice(0, cap).map((a) => ({ kind: 'artifact', icon: 'doc', title: a.title, project: ART_TYPES[a.type] || a.type, run: () => phOpenArtifact(a) }));
+      if (rows.length) sections.push(['Artifacts', rows]);
+    }
+    if (all || srch.tab === 'projects') {
+      const rows = (state.projects || []).filter((p) => !q || swHas(p.name, q) || swHas(p.cwd, q)).slice(0, cap).map((p) => ({ kind: 'project', icon: 'folder', title: p.name || folderName(p.cwd), project: '', run: () => swPickProject(p.cwd) }));
+      if (rows.length) sections.push(['Projects', rows]);
+    }
+    if (all || srch.tab === 'scheduled') {
+      const rows = srch.routines.filter((r) => !q || swHas(r.name, q)).slice(0, cap).map((r) => ({ kind: 'routine', icon: 'clock', title: r.name, project: '', run: () => openScheduled() }));
+      if (rows.length) sections.push(['Scheduled', rows]);
+    }
+    if (all && (!q || swHas(state.place === 'chat' ? 'new chat' : 'new session', q))) sections.push(['Actions', [{ kind: 'action', icon: 'new', title: state.place === 'chat' ? 'New chat' : 'New session', project: '', run: () => { if (state.current || location.hash !== '#/') location.hash = '#/'; else openNew(); } }]]);
+    return sections.filter(([, r]) => r.length);
+  }
+  async function swToNew() {
+    if (state.current || location.hash !== '#/') { location.hash = '#/'; for (let i = 0; i < 40 && (state.current || !app.classList.contains('new')); i++) await new Promise((r) => setTimeout(r, 50)); }
+  }
+  async function swPickProject(cwd) { setPlace('code'); await swToNew(); pickFolder(cwd); }
+  function swPaint() {
+    for (const b of swTabs.children) { const on = b.dataset.tab === srch.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }
+    const sections = swBuild(); srch.rows = sections.flatMap(([, r]) => r);
+    srch.at = Math.max(0, Math.min(srch.at, srch.rows.length - 1));
+    swList.innerHTML = ''; let i = 0;
+    for (const [name, rows] of sections) {
+      swList.appendChild(el('div', 'sw-label', name));
+      for (const r of rows) {
+        const idx = i++, row = el('div', 'sw-row' + (idx === srch.at ? ' on' : '')); row.dataset.idx = idx;
+        const ic = el('span', 'sw-ic'); ic.innerHTML = navSvg(r.icon, 16); row.appendChild(ic);
+        const t = el('span', 'sw-t'); t.appendChild(el('span', 'sw-title', r.title)); if (r.project) t.appendChild(el('span', 'sw-sub', ' · ' + r.project)); if (r.sub) t.appendChild(el('span', 'sw-snip', ' ' + r.sub)); row.appendChild(t);
+        if (idx === srch.at) {
+          if (r.kind === 'session') { const m = el('button', 'sw-more', '⋯'); m.type = 'button'; m.title = 'Actions (Alt+Enter)'; m.addEventListener('click', (e) => { e.stopPropagation(); swActions(r, m); }); row.appendChild(m); }
+          row.appendChild(el('span', 'sw-enter', '↵'));
+        }
+        row.addEventListener('mousemove', () => { if (srch.at !== idx) { srch.at = idx; swPaint(); } });
+        row.addEventListener('click', () => swRun(idx));
+        swList.appendChild(row);
+      }
+    }
+    if (srch.reading && srch.q.trim().length >= 2) swList.appendChild(el('div', 'sw-note', 'Reading transcripts…'));
+    if (!sections.length && !srch.reading) swList.appendChild(el('div', 'sw-note', 'Nothing matches.'));
+    swList.querySelector('.sw-row.on')?.scrollIntoView({ block: 'nearest' });
+  }
+  function swActions(r, anchor) {
+    swEl.querySelector('.sw-menu')?.remove(); if (!r || r.kind !== 'session') return;
+    const s = r.s, m = el('div', 'menu sw-menu');
+    const done = (fn) => async () => { m.remove(); try { await fn(); await loadSessions(); } catch (e) { toast(e.message); } swPaint(); swInput.focus(); };
+    m.appendChild(item('Rename', '', false, done(async () => { const t = prompt('Session name', s.title || ''); if (t && t.trim()) { await api(`/sessions/${s.id}/rename`, { method: 'POST', body: JSON.stringify({ title: t.trim() }) }); if (state.current === s.id) $('#chat-title').textContent = t.trim(); } })));
+    m.appendChild(item(s.pinned ? 'Unpin' : 'Pin', '', false, done(() => api(`/sessions/${s.id}/pin`, { method: 'POST', body: JSON.stringify({ pinned: !s.pinned }) }))));
+    m.appendChild(item(s.archived ? 'Unarchive' : 'Archive', '', false, done(async () => { await api(`/sessions/${s.id}/archive`, { method: 'POST', body: JSON.stringify({ archived: !s.archived }) }); if (state.current === s.id && !s.archived) location.hash = '#/'; })));
+    const card = $('.sw-card', swEl), ar = (anchor || swList.querySelector('.sw-row.on')).getBoundingClientRect(), cr = card.getBoundingClientRect();
+    m.style.top = Math.round(ar.bottom - cr.top + 4) + 'px'; m.style.bottom = 'auto'; m.style.insetInlineStart = 'auto'; m.style.insetInlineEnd = '14px'; m.style.minWidth = '190px';
+    card.appendChild(m);
+  }
+  function swRun(i) { const r = srch.rows[i]; if (!r) return; swClose(); Promise.resolve().then(() => r.run()).catch((e) => toast(e.message)); }
+  function swSetTab(id) { srch.tab = id; srch.at = 0; swEl.querySelector('.sw-menu')?.remove(); swPaint(); swSchedule(); }
+  function swSchedule() {
+    clearTimeout(srch.timer); const q = srch.q.trim(), seq = ++srch.seq;
+    if (q.length < 2 || !['all', 'sessions', 'code'].includes(srch.tab)) { srch.hits = []; srch.reading = false; swPaint(); return; }
+    srch.reading = true;
+    srch.timer = setTimeout(async () => {
+      try { const r = await api('/search?q=' + encodeURIComponent(q)); if (seq !== srch.seq) return; srch.hits = r.hits || []; }
+      catch { if (seq !== srch.seq) return; srch.hits = []; }
+      srch.reading = false; swPaint();
+    }, 450);
+  }
+  function openSearchWin(tab) {
+    if (isPhone()) return;
+    ctx.classList.add('hidden'); // a context menu left open would sit above the dimmed backdrop
+    srch.open = true; srch.q = ''; srch.tab = tab || 'all'; srch.at = 0; srch.hits = []; srch.reading = false; srch.seq++;
+    swInput.value = ''; swEl.classList.remove('hidden'); swPaint(); swInput.focus();
+    api('/artifacts').then((r) => { srch.arts = r.artifacts || []; if (srch.open) swPaint(); }).catch(() => {});
+    api('/routines').then((r) => { srch.routines = r.routines || []; if (srch.open) swPaint(); }).catch(() => {});
+  }
+  function swClose() { srch.open = false; srch.seq++; clearTimeout(srch.timer); swEl.classList.add('hidden'); swEl.querySelector('.sw-menu')?.remove(); }
+  async function swCompose() {
+    const q = swInput.value; swClose(); await swToNew();
+    input.value = q; input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
+  }
+  swInput.addEventListener('input', () => { srch.q = swInput.value; srch.at = 0; swEl.querySelector('.sw-menu')?.remove(); swPaint(); swSchedule(); });
+  swInput.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const k = e.key, n = SW_TABS.findIndex(([id]) => id === srch.tab);
+    if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); srch.at = Math.max(0, Math.min(srch.rows.length - 1, srch.at + (k === 'ArrowDown' ? 1 : -1))); swEl.querySelector('.sw-menu')?.remove(); swPaint(); }
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey && (!swInput.value || (k === 'ArrowLeft' ? swInput.selectionStart === 0 && swInput.selectionEnd === 0 : swInput.selectionStart === swInput.value.length))) { e.preventDefault(); swSetTab(SW_TABS[(n + (k === 'ArrowRight' ? 1 : SW_TABS.length - 1)) % SW_TABS.length][0]); }
+    else if (k === 'Enter' && e.altKey) { e.preventDefault(); swActions(srch.rows[srch.at]); swEl.querySelector('.sw-menu .menu-item')?.focus(); }
+    else if (k === 'Enter') { e.preventDefault(); swRun(srch.at); }
+    else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); swClose(); }
+    else if (k === 'Tab' && !e.shiftKey) { e.preventDefault(); swCompose(); }
+  });
+  swEl.addEventListener('mousedown', (e) => { if (e.target === swEl) swClose(); });
+  $('.sw-x', swEl).addEventListener('click', swClose);
+  swEl.addEventListener('click', (e) => { if (!e.target.closest('.sw-menu, .sw-more')) swEl.querySelector('.sw-menu')?.remove(); });
+  // Esc closes the window wherever the focus is (a row action leaves it on the page), before anything under it hears it.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && srch.open) { e.stopPropagation(); swClose(); } }, true);
+
+  // ---------- p5-b: Artifacts and Plugins, two pages in the main area ----------
+  // Desktop draws both as full pages where the thread is (#/artifacts, #/plugins). The thread, the
+  // composer and the panes stay in the DOM and are only hidden (`.page-open`), so leaving by any other
+  // hash is the ordinary route() again. A phone has the drawer's own Artifacts page and Settings sheet:
+  // there the two hashes send you to those instead.
+  const pgView = el('div', 'page-view hidden'); pgView.id = 'page-view'; $('#scroll').after(pgView);
+  let pgName = null, pgSeq = 0;
+  const PG_TITLES = { artifacts: 'Artifacts', plugins: 'Plugins' };
+  const pgIcon = (d, s = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const PG_ICO = {
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', sort: '<path d="M7 5v14M7 19l-3-3M7 19l3-3M17 19V5M17 5l-3 3M17 5l3 3"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', plus: '<path d="M12 5v14M5 12h14"/>', globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.6 5.2 3.6 8.5s-1.1 6.1-3.6 8.5c-2.5-2.4-3.6-5.2-3.6-8.5S9.5 5.9 12 3.5z"/>',
+    more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', chev: '<path d="M6 9l6 6 6-6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', skill: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    docs: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>', slides: '<rect x="3.5" y="5" width="17" height="11.5" rx="1.8"/><path d="M12 16.5V20M8 20h8"/>',
+    sheets: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>', design: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>',
+    data: '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>', whiteboard: '<rect x="3.5" y="4" width="17" height="12" rx="1.8"/><path d="M7 12l3-3 2.5 2.5L17 7M9 20l3-4 3 4"/>',
+  };
+  const pgOff = () => { for (const p of pgView.querySelectorAll('.pg-pop')) p.remove(); };
+  document.addEventListener('click', (e) => { if (!e.target.closest?.('.pg-pop, .pg-anchor')) pgOff(); });
+  // A dropdown under its button: the same .menu and item() the rest of the app uses, opened downward.
+  function pgPop(anchor, build) {
+    const had = anchor.parentElement.querySelector(':scope > .pg-pop'); pgOff(); if (had) return;
+    const m = el('div', 'menu pg-pop'); build(m, () => pgOff()); anchor.parentElement.appendChild(m);
+  }
+  function pgBtn(icon, label, cls = '') { const b = el('button', 'pg-icon-btn ' + cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.innerHTML = pgIcon(icon, 18); return b; }
+  const pgAnchor = (...kids) => { const a = el('span', 'pg-anchor'); a.append(...kids); return a; };
+  // A tile or a menu row that wants Claude to do something starts a NEW chat with the words in the box,
+  // unsent and the caret after them. route() runs first (it was registered first), so the draft it
+  // restores cannot land on top of this.
+  function pgNewChat(prompt) {
+    setPlace('chat');
+    window.addEventListener('hashchange', () => { input.value = prompt; input.dispatchEvent(new Event('input')); input.focus(); input.setSelectionRange(prompt.length, prompt.length); }, { once: true });
+    location.hash = '#/';
+  }
+  function showPage(name) {
+    openNew(); // clears the open session and closes what hung off it
+    if (artOpen) closeArtifacts(); if (previewOpen) closePreview(); if (tasksOpen) closeTasks();
+    pgName = name; pgSeq++;
+    app.classList.add('page-open'); pgView.classList.remove('hidden'); pgView.innerHTML = ''; pgView.scrollTop = 0;
+    $('#chat-title').textContent = PG_TITLES[name]; $('#chat-meta').textContent = '';
+    (name === 'artifacts' ? pgArtifacts : pgPlugins)(pgView, pgSeq).catch((e) => { pgView.appendChild(el('div', 'pg-empty', e.message)); });
+  }
+  function hidePage() { if (!pgName) return; pgName = null; pgSeq++; app.classList.remove('page-open'); pgView.classList.add('hidden'); pgView.innerHTML = ''; }
+
+  // ----- Artifacts
+  const PG_TILES = [
+    ['Docs', 'docs', '#21418f', 'Make a document about '], ['Slides', 'slides', '#7c3214', 'Make a slide deck about '], ['Sheets', 'sheets', '#265322', 'Make a spreadsheet of '],
+    ['Design', 'design', '#4a30a3', 'Design a web page for '], ['Data', 'data', '#8c2326', 'Make a chart of '], ['Whiteboard', 'whiteboard', '#6e1f4e', 'Draw a diagram of '],
+  ];
+  const PG_LIVE = new Set(['html', 'svg']); // pages that draw without running anything (a markdown page is drawn by its own script, so it stays a drawing)
+  const pgDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // What a card shows while there is no page to draw (or before it has loaded): the shape of the kind.
+  function pgSkeleton(type) {
+    const s = el('div', 'pg-skel pg-skel-' + (type === 'markdown' ? 'docs' : type === 'react' ? 'slides' : type));
+    const parts = type === 'react' ? 3 : type === 'mermaid' ? 4 : type === 'code' ? 7 : 6;
+    for (let i = 0; i < parts; i++) s.appendChild(el('i'));
+    return s;
+  }
+  function pgPreview(a) {
+    const box = el('div', 'pg-prev'); box.appendChild(pgSkeleton(a.type));
+    if (!PG_LIVE.has(a.type)) return box;
+    const load = async () => {
+      let page; try { page = await (await fetch(`/api/sessions/${a.sid}/artifacts/${a.id}/page`, { headers: { Authorization: 'Bearer ' + state.token } })).text(); } catch { return; }
+      if (!box.isConnected) return;
+      // No allow-same-origin and no allow-scripts: a picture of the page, not the page.
+      const f = el('iframe', 'pg-frame'); f.setAttribute('sandbox', ''); f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); f.loading = 'lazy'; f.srcdoc = page;
+      const fit = () => { const w = box.clientWidth; if (w) f.style.transform = `scale(${(w - 20) / 1100})`; };
+      f.addEventListener('load', () => { box.classList.add('live'); }); box.appendChild(f); fit(); new ResizeObserver(fit).observe(box);
+    };
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '200px' }); io.observe(box); } else load();
+    return box;
+  }
+  async function pgArtifacts(root, seq) {
+    const st = { type: 'all', q: '', sort: 'updated', view: localStorage.getItem('cr.artifactsView') === 'list' ? 'list' : 'grid', find: false };
+    const wrap = el('div', 'pg-col'); root.appendChild(wrap);
+    wrap.appendChild(el('h1', 'pg-h', 'Artifacts'));
+    const bar = el('div', 'pg-bar'); wrap.appendChild(bar);
+    const pills = el('div', 'pg-pills'), tools = el('div', 'pg-tools'); bar.append(pills, tools);
+    const make = el('div', 'pg-make'); make.appendChild(el('div', 'pg-sub', 'Make something new'));
+    const tiles = el('div', 'pg-tiles'); make.appendChild(tiles);
+    for (const [label, icon, color, prompt] of PG_TILES) {
+      const t = el('button', 'pg-tile'); t.type = 'button'; t.dataset.kind = label.toLowerCase(); t.style.setProperty('--tile', color); t.innerHTML = pgIcon(PG_ICO[icon], 44) + '<span>' + label + '</span>';
+      t.addEventListener('click', () => pgNewChat(prompt)); tiles.appendChild(t);
+    }
+    wrap.appendChild(make);
+    const grid = el('div', 'pg-grid'); wrap.appendChild(grid);
+    let list = [];
+    grid.appendChild(el('div', 'pg-empty', 'Loading…'));
+    try { list = (await api('/artifacts')).artifacts; } catch (e) { grid.innerHTML = ''; grid.appendChild(el('div', 'pg-empty', e.message)); return; }
+    if (seq !== pgSeq) return;
+    const kinds = Object.keys(ART_TYPES), types = [...new Set(list.map((a) => a.type))].sort((x, y) => kinds.indexOf(x) - kinds.indexOf(y));
+    const search = el('input', 'pg-search'); search.type = 'search'; search.placeholder = 'Search artifacts'; search.setAttribute('aria-label', 'Search artifacts');
+    const bSearch = pgBtn(PG_ICO.search, 'Search'), bSort = pgBtn(PG_ICO.sort, 'Sort'), bView = pgBtn(PG_ICO.grid, 'Grid or list'), bAdd = pgBtn(PG_ICO.plus, 'New document');
+    bSearch.id = 'pg-art-search'; bSort.id = 'pg-art-sort'; bView.id = 'pg-art-view'; bAdd.id = 'pg-art-add';
+    tools.append(search, bSearch, pgAnchor(bSort), bView, bAdd);
+    const paintBar = () => {
+      pills.innerHTML = '';
+      for (const [id, label] of [['all', 'All'], ...types.map((t) => [t, ART_TYPES[t] || t])]) {
+        const p = el('button', 'pg-pill' + (st.type === id ? ' on' : ''), label); p.type = 'button'; p.dataset.type = id; p.addEventListener('click', () => { st.type = id; paintBar(); paintGrid(); }); pills.appendChild(p);
+      }
+      search.classList.toggle('open', st.find); bSearch.classList.toggle('on', st.find);
+      bView.innerHTML = pgIcon(st.view === 'grid' ? PG_ICO.list : PG_ICO.grid, 18); bView.title = st.view === 'grid' ? 'Show as a list' : 'Show as a grid';
+    };
+    const paintGrid = () => {
+      grid.innerHTML = ''; grid.classList.toggle('pg-list', st.view === 'list');
+      const q = st.q.trim().toLowerCase();
+      const rows = list.filter((a) => (st.type === 'all' || a.type === st.type) && (!q || a.title.toLowerCase().includes(q)));
+      if (st.sort === 'name') rows.sort((x, y) => x.title.localeCompare(y.title, undefined, { sensitivity: 'base' }));
+      if (!list.length) { grid.appendChild(el('div', 'pg-empty', 'Nothing made yet. Ask Claude for a page, a diagram or a document and it lands here.')); return; }
+      if (!rows.length) { grid.appendChild(el('div', 'pg-empty', 'No artifact matches.')); return; }
+      for (const a of rows) {
+        const c = el('button', 'pg-card'); c.type = 'button'; c.dataset.id = a.id; c.dataset.type = a.type;
+        c.appendChild(pgPreview(a));
+        const foot = el('div', 'pg-card-foot'), txt = el('div', 'pg-card-txt');
+        const title = el('div', 'pg-card-title', a.title); title.dir = 'auto'; txt.appendChild(title);
+        txt.appendChild(el('div', 'pg-card-sub', (ART_TYPES[a.type] || a.type) + ' · ' + pgDate(a.updated)));
+        foot.appendChild(txt);
+        if (a.shared) { const g = el('span', 'pg-card-globe'); g.title = 'Has a public link'; g.innerHTML = pgIcon(PG_ICO.globe, 16); foot.appendChild(g); }
+        c.appendChild(foot);
+        c.addEventListener('click', () => phOpenArtifact(a)); // the session's own panel, the way the phone's list opens one
+        grid.appendChild(c);
+      }
+    };
+    bSearch.addEventListener('click', () => { st.find = !st.find; if (!st.find) { st.q = ''; search.value = ''; paintGrid(); } paintBar(); if (st.find) search.focus(); });
+    search.addEventListener('input', () => { st.q = search.value; paintGrid(); });
+    bSort.addEventListener('click', () => pgPop(bSort, (m, close) => { for (const [id, label] of [['updated', 'Recently updated'], ['name', 'Name']]) m.appendChild(item(label, '', st.sort === id, () => { st.sort = id; close(); paintGrid(); })); }));
+    bView.addEventListener('click', () => { st.view = st.view === 'grid' ? 'list' : 'grid'; try { localStorage.setItem('cr.artifactsView', st.view); } catch {} paintBar(); paintGrid(); });
+    bAdd.addEventListener('click', () => pgNewChat(PG_TILES[0][3]));
+    paintBar(); paintGrid();
+  }
+
+  // ----- Plugins
+  const PG_PER = 6;
+  async function pgPlugins(root, seq) {
+    const st = { seg: 'all', q: '', enabledOnly: false, all: false, found: false };
+    const wrap = el('div', 'pg-col'); root.appendChild(wrap);
+    const head = el('div', 'pg-headrow'); head.appendChild(el('h1', 'pg-h', 'Plugins'));
+    const bMore = pgBtn(PG_ICO.more, 'More'); bMore.id = 'pg-plug-more'; head.appendChild(pgAnchor(bMore)); wrap.appendChild(head);
+    const bar = el('div', 'pg-bar pg-bar-plug'); wrap.appendChild(bar);
+    const sw = el('label', 'pg-searchbox'); sw.innerHTML = pgIcon(PG_ICO.search, 16);
+    const q = el('input'); q.type = 'search'; q.placeholder = 'Search'; q.id = 'pg-plug-q'; q.setAttribute('aria-label', 'Search plugins'); sw.appendChild(q);
+    const segs = el('div', 'pg-seg'); segs.setAttribute('role', 'tablist');
+    const bFilter = pgBtn(PG_ICO.filter, 'Filter'); bFilter.id = 'pg-plug-filter';
+    const bAdd = el('button', 'pg-add'); bAdd.type = 'button'; bAdd.id = 'pg-plug-add'; bAdd.innerHTML = 'Add ' + pgIcon(PG_ICO.chev, 14);
+    bar.append(sw, segs, pgAnchor(bFilter), pgAnchor(bAdd));
+    const body = el('div', 'pg-body'); wrap.appendChild(body);
+    body.appendChild(el('div', 'pg-empty', 'Loading…'));
+    let data;
+    try { data = await api('/connectors?cwd=' + encodeURIComponent(state.cwd || '') + '&sessionId=' + encodeURIComponent(state.current || '')); }
+    catch (e) { body.innerHTML = ''; body.appendChild(el('div', 'pg-empty', e.message)); return; }
+    if (seq !== pgSeq) return;
+    // One list out of three kinds of thing: what is switched on or sits on disk for this computer.
+    const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+    const items = [];
+    for (const c of data.connectors || []) {
+      const web = c.type === 'http' || c.type === 'sse';
+      items.push({ kind: 'connector', name: c.name, key: 'c:' + c.name, enabled: c.builtin ? true : c.enabled, builtin: !!c.builtin, status: c.status, c,
+        badges: c.builtin ? ['Included'] : [], sub: c.builtin ? 'Connector · By Claude Anywhere' : web ? 'Connector' + (host(c.target) ? ' · ' + host(c.target) : '') : 'Local MCP server' });
+    }
+    for (const p of data.plugins || []) items.push({ kind: 'plugin', name: p.name, key: 'p:' + p.id, enabled: p.enabled, p, badges: [], sub: 'Plugin · By ' + p.marketplace, desc: p.description });
+    for (const s of data.skills || []) items.push({ kind: 'skill', name: s.name, key: 's:' + s.name + s.source, enabled: true, badges: ['Installed locally'], sub: 'Skill' + (s.source ? ' · ' + s.source : ''), desc: s.description });
+    const inSeg = (i) => st.seg === 'all' || (st.seg === 'skills' ? i.kind === 'skill' : i.kind !== 'skill');
+    const hit = (i) => { const t = st.q.trim().toLowerCase(); return !t || (i.name + ' ' + i.sub + ' ' + (i.desc || '')).toLowerCase().includes(t); };
+    const toggle = async (i, on) => {
+      try { await api(i.kind === 'plugin' ? '/plugins/' + encodeURIComponent(i.p.id) : '/connectors/' + encodeURIComponent(i.name), { method: 'POST', body: JSON.stringify({ enabled: on, sessionId: state.current }) }); i.enabled = on; if (i.kind === 'connector') i.c.enabled = on; if (i.kind === 'plugin') i.p.enabled = on; }
+      catch (e) { toast(e.message); }
+      paintBody();
+    };
+    const glyph = (i) => { const g = el('span', 'pg-glyph ' + i.kind); g.innerHTML = pgIcon(i.kind === 'skill' ? PG_ICO.skill : PG_ICO.plug, 20); return g; };
+    const row = (i) => {
+      const r = el('div', 'pg-row' + (i.enabled ? '' : ' off')); r.dataset.key = i.key; r.dataset.kind = i.kind;
+      r.appendChild(glyph(i));
+      const info = el('div', 'pg-info'), nm = el('div', 'pg-name'); const n = el('span', 'pg-name-t', i.name); n.dir = 'auto'; nm.appendChild(n);
+      for (const b of i.badges) nm.appendChild(el('span', 'pg-badge', b));
+      if (i.status) nm.appendChild(el('span', 'pg-badge ' + i.status, STATUS_WORD[i.status] || i.status));
+      if (!i.enabled && i.kind !== 'plugin') nm.appendChild(el('span', 'pg-badge', 'Off'));
+      info.appendChild(nm); info.appendChild(el('div', 'pg-line', i.sub)); r.appendChild(info);
+      if (i.kind === 'plugin' && !i.enabled) { const on = el('button', 'pg-turn-on', 'Turn on'); on.type = 'button'; on.addEventListener('click', () => toggle(i, true)); r.appendChild(on); }
+      const more = pgBtn(PG_ICO.more, 'Actions for ' + i.name, 'pg-row-more');
+      more.addEventListener('click', () => pgPop(more, (m, close) => {
+        if (!i.builtin && i.kind !== 'skill') m.appendChild(item(i.enabled ? 'Turn off' : 'Turn on', 'Applies to the next turn', false, () => { close(); toggle(i, !i.enabled); }));
+        m.appendChild(item('Open Settings', '', false, () => { close(); openSettings('connectors'); }));
+        if (!i.builtin) m.appendChild(item('Ask Claude to remove it', '', false, () => { close(); pgNewChat(`Remove the ${i.kind === 'plugin' ? 'plugin' : i.kind === 'skill' ? 'skill' : 'MCP server'} "${i.name}" from my Claude Code setup.`); }));
+      }));
+      r.appendChild(pgAnchor(more)); r.lastChild.classList.add('pg-row-anchor');
+      return r;
+    };
+    // A section of rows: the first PG_PER, then "Google Sheets, Figma and 9 more" which opens the rest.
+    const section = (title, rows, key, hint) => {
+      if (!rows.length) return;
+      const s = el('section', 'pg-sec'); s.dataset.sec = key;
+      const h = el('div', 'pg-sec-head'); h.appendChild(el('h2', 'pg-sec-t', title));
+      const searching = !!st.q.trim(), open = st.all || searching || (key === 'avail' && st.found);
+      const shown = open ? rows : rows.slice(0, PG_PER);
+      if (rows.length > PG_PER && !searching) { const all = el('button', 'pg-link', open ? 'Show less' : 'Show all →'); all.type = 'button'; all.id = 'pg-' + key + '-all'; all.addEventListener('click', () => { if (key === 'avail') st.found = !open; else st.all = !open; paintBody(); }); h.appendChild(all); }
+      s.appendChild(h);
+      if (hint) s.appendChild(el('div', 'pg-hint', hint));
+      const box = el('div', 'pg-rows'); for (const i of shown) box.appendChild(row(i)); s.appendChild(box);
+      const rest = rows.length - shown.length;
+      if (rest > 0) {
+        const names = rows.slice(PG_PER, PG_PER + 2).map((x) => x.name);
+        const more = el('button', 'pg-rest', names.join(', ') + (rest > 2 ? ` and ${rest - 2} more` : '')); more.type = 'button';
+        more.addEventListener('click', () => { if (key === 'avail') st.found = true; else st.all = true; paintBody(); }); s.appendChild(more);
+      }
+      body.appendChild(s);
+    };
+    const paintSegs = () => {
+      segs.innerHTML = '';
+      for (const [id, label] of [['all', 'All'], ['connectors', 'Connectors'], ['skills', 'Skills']]) { const b = el('button', st.seg === id ? 'on' : '', label); b.type = 'button'; b.dataset.seg = id; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(st.seg === id)); b.addEventListener('click', () => { st.seg = id; paintSegs(); paintBody(); }); segs.appendChild(b); }
+      bFilter.classList.toggle('on', st.enabledOnly);
+    };
+    function paintBody() {
+      body.innerHTML = '';
+      const mine = items.filter((i) => i.kind !== 'plugin' || i.enabled), avail = items.filter((i) => i.kind === 'plugin' && !i.enabled); // read again each time: Turn on moves a row
+      const mineRows = mine.filter((i) => inSeg(i) && hit(i) && (!st.enabledOnly || i.enabled));
+      const availRows = st.enabledOnly || st.seg === 'skills' ? [] : avail.filter((i) => hit(i));
+      section('Your plugins', mineRows, 'mine');
+      section('Available in your marketplaces', availRows, 'avail');
+      if (!mineRows.length && !availRows.length) body.appendChild(el('div', 'pg-empty', st.q.trim() ? 'Nothing matches.' : 'No connectors, plugins or skills found on this computer.'));
+    }
+    q.addEventListener('input', () => { st.q = q.value; paintBody(); });
+    bFilter.addEventListener('click', () => pgPop(bFilter, (m, close) => { for (const [on, label] of [[true, 'Enabled only'], [false, 'All']]) m.appendChild(item(label, '', st.enabledOnly === on, () => { st.enabledOnly = on; close(); paintSegs(); paintBody(); })); }));
+    bMore.addEventListener('click', () => pgPop(bMore, (m, close) => {
+      const tab = document.querySelector('.set-tab[data-pane="connectors"]')?.textContent.trim() || 'Connectors';
+      m.appendChild(item('Open Settings › ' + tab, '', false, () => { close(); openSettings('connectors'); }));
+    }));
+    // The app has no form for adding a connector, a skill or a marketplace (Settings only switches what exists),
+    // so those start a chat with the request half written: Claude Code does it with its own tools.
+    bAdd.addEventListener('click', () => pgPop(bAdd, (m, close) => {
+      m.appendChild(item('Plugin from a marketplace', items.some((i) => i.kind === 'plugin' && !i.enabled) ? '' : 'None to add', false, () => { close(); st.found = true; st.seg = 'all'; st.enabledOnly = false; paintSegs(); paintBody(); body.querySelector('[data-sec="avail"]')?.scrollIntoView({ block: 'start' }); }));
+      m.appendChild(item('Marketplace', '', false, () => { close(); pgNewChat('Add the plugin marketplace '); }));
+      m.appendChild(item('Connector', '', false, () => { close(); pgNewChat('Add an MCP server connector for '); }));
+      m.appendChild(item('Skill', '', false, () => { close(); pgNewChat('Create a skill that '); }));
+    }));
+    paintSegs(); paintBody();
+  }
+
+  // ---------- look: the desktop window as Claude Desktop draws it ----------
+  // Measured against Desktop's own screens (Nov 2026): the folder and computer go under the box on
+  // the left and the model, mode and context ring on the right; one panel button lists the panes;
+  // a new Code session shows a card for where it will run instead of the greeting.
+  const wideUI = () => !phoneUI();
+  const footRow = $('#composer-footrow'), newBar = $('#new-bar'), newBarHome = newBar.nextElementSibling;
+  function placeNewBar() { if (wideUI()) { if (newBar.parentElement !== footRow) footRow.prepend(newBar); } else if (newBar.parentElement === footRow) newBarHome.before(newBar); }
+  placeNewBar(); window.matchMedia('(max-width: 860px)').addEventListener?.('change', placeNewBar);
+  // One button for the panes, like Desktop's: its menu lists them with their shortcuts.
+  const panelBtn = el('button', 'icon-btn look-panel-btn'); panelBtn.id = 'look-panel-btn'; panelBtn.type = 'button'; panelBtn.title = 'Panels'; panelBtn.setAttribute('aria-label', 'Panels');
+  panelBtn.innerHTML = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg>';
+  const panelMenu = el('div', 'menu menu-end hidden'); panelMenu.id = 'look-panel-menu';
+  $('#pane-btns').after(panelBtn); panelBtn.after(panelMenu);
+  // Every pane button there is (the remote-desktop one is added later by its own block), read when
+  // the menu opens, so a pane added elsewhere shows up here without being listed twice.
+  menuFor('#look-panel-btn', '#look-panel-menu', (m) => {
+    m.innerHTML = '';
+    for (const b of document.querySelectorAll('#pane-btns > button')) {
+      if (b.id === 'pane-rail-btn' || b.classList.contains('hidden')) continue;
+      const label = (b.getAttribute('aria-label') || b.title || '').replace(/^(Show|Open) /, '').replace(/\s*\([^)]*\)\s*$/, '');
+      const hint = (b.title.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+      const it = item(label, '', b.classList.contains('on'), () => { m.classList.add('hidden'); b.click(); }, { hint });
+      it.dataset.pane = b.id.replace(/^pane-|-btn$/g, ''); m.appendChild(it);
+    }
+  });
+  // "What's new" on the new-session page: the release notes of the version running here.
+  const whatsNew = el('button', 'look-whatsnew', "What’s new"); whatsNew.type = 'button'; whatsNew.id = 'look-whatsnew';
+  whatsNew.addEventListener('click', () => openExternal('https://github.com/aryasadeghy/claude-anywhere/releases'));
+  $('.topbar-right').prepend(whatsNew);
+  // Where a new Code session runs, as a card in the middle of the page (Desktop's empty state).
+  const startCard = el('div', 'look-start'); startCard.id = 'look-start';
+  startCard.innerHTML = '<div class="ls-card"><button type="button" class="ls-row" data-act="folder"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span class="ls-name"></span></button>'
+    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>This computer</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
+    + '<div class="ls-card"><button type="button" class="ls-row" data-act="open"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span>Choose a folder to work in</span></button></div>';
+  $('#empty').appendChild(startCard);
+  startCard.addEventListener('click', (e) => {
+    const r = e.target.closest('.ls-row'); if (!r) return; e.stopPropagation();
+    if (r.dataset.act === 'open') openFolderBrowser(state.cwd); else $('#nb-folder').click();
+  });
+  function paintStart() {
+    const code = state.place !== 'chat';
+    app.classList.toggle('look-code-new', code);
+    const name = state.cwd ? folderName(state.cwd) : 'No folder';
+    startCard.querySelector('.ls-name').textContent = name;
+    startCard.querySelector('.ls-card').classList.toggle('hidden', !state.cwd);
+  }
+  new MutationObserver(paintStart).observe($('#nb-folder-name'), { childList: true, characterData: true, subtree: true });
+  paintStart();
+
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.
   // Opening another one meanwhile must win: each open takes a number and gives up after
@@ -8700,7 +9290,7 @@
   // slow one finished last and painted its messages under the other session's name.
   let openSeq = 0;
   async function openSession(id, { jumpTo } = {}) {
-    const seq = ++openSeq;
+    const seq = ++openSeq; hidePage();
     state.current = id; state.live = null; state.tasks = []; hiddenTasks.clear(); paintTasks(); closeArtifacts(); if (changesOpen) closeChanges(); if (previewOpen) closePreview(); if (filesOpen) closeFiles(); if (terminalOpen) closeTerminal();
     paintPaneBtns(); paintRail(); restoreSplit();
     planTodos = null; planTasks.clear(); planFoldOpen = false; planStopped = false; planBoxEl?.remove(); planBoxEl = null; $('#plan-step-chip')?.classList.add('hidden'); paintPlanBox();
@@ -8775,6 +9365,7 @@
     input.focus();
   }
   function openNew() {
+    hidePage(); // New from the sidebar is a hash that may not change
     openSeq++; // a session still loading must not paint over the new-chat screen
     if (state.cwdIsChat || state.place === 'chat') { state.cwdIsChat = false; state.cwd = state.place === 'chat' ? '' : localStorage.getItem('cr.cwd') || ''; renderProjectChip(); }
     hist.id = null; hist.more = false;
@@ -8964,6 +9555,11 @@
   let cameBack = false, hadSession = false;
   window.addEventListener('popstate', () => { cameBack = true; });
   function route() {
+    // p5-b: #/artifacts and #/plugins are pages of the main area; a phone has the drawer's page and the Settings sheet for them.
+    const pm = location.hash.match(/^#\/(artifacts|plugins)$/);
+    if (pm && !phoneUI()) { cameBack = false; showPage(pm[1]); return; }
+    hidePage();
+    if (pm) { history.replaceState(null, '', '#/'); openNew(); if (pm[1] === 'artifacts') { app.classList.add('sidebar-open'); phPush('Artifacts', phArtifactsPage); } else openSettings('connectors'); cameBack = false; return; }
     // #/s/<id>/m/<uuid>: a deep link (Copy link, a chapter jump elsewhere, a pin) to one message.
     const m = location.hash.match(/^#\/s\/([0-9a-f-]{36})(?:\/m\/([0-9a-f-]{36}))?$/i);
     if (m) { openSession(m[1], { jumpTo: m[2] || null }); hadSession = true; }

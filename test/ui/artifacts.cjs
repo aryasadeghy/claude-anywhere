@@ -14,6 +14,7 @@ const { pathToFileURL } = require('url');
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(50); } return false; };
@@ -92,7 +93,7 @@ async function main() {
   await page.click('#art-close');
   await page.click('.artifact-card-open >> nth=0');
   check('the card\'s Open brings the panel back', await until(() => page.$eval('#artifacts-panel', (p) => !p.classList.contains('hidden'))));
-  check('Files closes it (one pane at a time)', await page.click('#pane-files-btn').then(() => until(() => page.$eval('#artifacts-panel', (p) => p.classList.contains('hidden')))));
+  check('Files closes it (one pane at a time)', await pane(page, 'files').then(() => until(() => page.$eval('#artifacts-panel', (p) => p.classList.contains('hidden')))));
 
   // Phone: the same panel as a full-width sheet, from the session menu.
   const wk = await webkit.launch({ headless: true });

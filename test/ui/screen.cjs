@@ -30,6 +30,7 @@ const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_MODULE || '
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(60); } return false; };
@@ -72,8 +73,8 @@ async function main() {
 
     // ---- 1. the pane, off until allowed ----
     const { page, errors } = await open(chromium, { viewport: { width: 1380, height: 860 } });
-    check('the pane buttons have a Remote desktop button', await page.isVisible('#pane-screen-btn'));
-    await page.click('#pane-screen-btn');
+    check('the pane buttons have a Remote desktop button', !!(await page.$('#pane-screen-btn')));
+    await pane(page, 'screen');
     check('it opens off, and says what turning it on means', await until(() => page.isVisible('.sd-card:has-text("Remote desktop is off")'), 5000));
     check('...that a banner on the PC says so, with a Stop', /banner on the PC/.test(await page.$eval('.sd-card', (n) => n.textContent)));
     check('...and nothing runs on the PC yet', !(await status()).controlledBy.people);

@@ -189,12 +189,12 @@ async function main() {
     const { browser, page, errors } = await open(chromium, { viewport: { width: 1380, height: 860 } });
     const hidden = await page.$$eval('#ph-nav, #ph-new, #ph-page, .set-phone-head, #set-home', (ns) => ns.map((n) => getComputedStyle(n).display));
     check('desktop: none of the phone chrome shows', hidden.length === 5 && hidden.every((d) => d === 'none'), hidden.join(','));
-    check('desktop: the sidebar keeps its project groups and "New"', await page.isVisible('.new-chat') && await page.isVisible('#sidebar .project-group > summary'));
+    check('desktop: the sidebar keeps its project groups and "New"', await page.isVisible('#side-nav [data-row="new"]') && await page.isVisible('#sidebar .project-group > summary'));
     const sb = await page.$eval('#sidebar', (n) => n.getBoundingClientRect().width);
     const want = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')));
     check('desktop: the sidebar keeps its own width', Math.abs(sb - want) < 2, sb + ' vs ' + want);
     const dk = await page.evaluate(() => [getComputedStyle(document.querySelector('#sidebar .wordmark')).display, getComputedStyle(document.querySelector('.session-item')).fontSize]);
-    check('desktop: the wordmark is still hidden and the session rows stay small', dk[0] === 'none' && parseFloat(dk[1]) < 14, dk.join(' '));
+    check('desktop: the wordmark is still hidden and the session rows are 14px like Desktop', dk[0] === 'none' && parseFloat(dk[1]) <= 14, dk.join(' '));
     await page.screenshot({ path: path.join(SHOTS, 'phone-nav-desktop-sidebar.png') });
     await page.click('#account-btn');
     check('desktop: the avatar still opens the account menu', await page.isVisible('#account-menu'));

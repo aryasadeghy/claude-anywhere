@@ -14,6 +14,7 @@ const { pathToFileURL } = require('url');
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(50); } return false; };
@@ -53,7 +54,7 @@ async function main() {
   await page.keyboard.press('Escape'); await page.click('#thread', { position: { x: 5, y: 5 } }).catch(() => {});
 
   // 2. The session rail: toggled from the title bar, remembered, cards with real data.
-  await page.click('#pane-rail-btn');
+  await pane(page, 'rail');
   check('the rail opens', await until(() => page.isVisible('#rail'), 3000));
   check('its cards load (Environment, Context, Connectors...)', await until(async () => (await page.$$('.rail-card')).length >= 5, 8000));
   await page.reload();
@@ -68,14 +69,14 @@ async function main() {
   await page.evaluate(() => localStorage.removeItem('cr.rail.hidden')); // back to every card, for what follows
 
   // 3. Minimize: the Terminal becomes a small live view, docked in the rail since it is open.
-  await page.click('#pane-terminal-btn');
+  await pane(page, 'terminal');
   await until(() => page.isVisible('#terminal-panel:not(.hidden)'), 5000);
   await page.click('#term-min');
   check('minimized, the terminal docks in the rail, still live (not a frozen pill)', await until(async () => (await page.isVisible('#rail-dock .mini-shell')) && (await page.isVisible('#term-stage')), 5000));
   await page.screenshot({ path: path.join(SHOTS, 'layout-mini-docked.png') });
   await page.click('.mini-bar .icon-btn'); // Expand (the first button in the bar)
   check('Expand restores the full pane', await until(async () => (await page.isVisible('#terminal-panel:not(.hidden)')) && !(await page.isVisible('#rail-dock .mini-shell')), 5000));
-  await page.click('#pane-rail-btn'); // close the rail: a minimized pane would float instead
+  await pane(page, 'rail'); // close the rail: a minimized pane would float instead
   await page.click('#term-min'); // the terminal is already open (Expand left it that way) - just minimize it again
   check('with the rail closed, a minimized pane floats in the corner of the chat', await until(() => page.isVisible('#mini-host .mini-shell.floating'), 5000));
   await page.screenshot({ path: path.join(SHOTS, 'layout-mini-floating.png') });

@@ -100,12 +100,13 @@ async function main() {
     check('the wheel scrolls the page', await until(() => events.some((e) => /^scroll=[1-9]/.test(e))), events.filter((e) => e.startsWith('scroll')).join(','));
     await page.screenshot({ path: path.join(SHOTS, 'browser-real-desktop.png'), clip: { x: 300, y: 0, width: 1080, height: 860 } });
 
-    await page.click('#pv-device');
+    const viewport = async (name) => { await page.click('#pv-more'); await page.hover('#pv-more-menu .menu-subwrap'); await page.click('#pv-more-menu .menu-sub .p5-row:has-text("' + name + '")'); };
+    await viewport('Phone');
     check('Phone size lays the page out at 390 wide', await until(() => lastW() === 'w=390'), lastW());
-    check('...shown whole inside the pane', await until(async () => !!(await page.$('#pv-stage .rv.emu'))) && (await page.$eval('#pv-device', (x) => x.getAttribute('aria-pressed'))) === 'true');
+    check('...shown whole inside the pane', await until(async () => !!(await page.$('#pv-stage .rv.emu'))) && (await page.$eval('#pv-stage .rv', (x) => x.classList.contains('emu'))));
     await wait(300);
     await page.screenshot({ path: path.join(SHOTS, 'browser-real-phone-size.png'), clip: { x: 300, y: 0, width: 1080, height: 860 } });
-    await page.click('#pv-device');
+    await viewport('Responsive');
     check('...and back to the pane\'s own size', await until(() => lastW() === 'w=' + Math.round(b.width)), lastW());
 
     const before = (await page.$$('#pv-tabs .pv-tab')).length;
@@ -115,7 +116,7 @@ async function main() {
     await page.click('#pv-tabs .pv-tab.on .pv-tab-x');
     check('closing that tab goes back to the first', await until(async () => (await page.$eval('#pv-tabs .pv-tab.on', (t) => t.textContent)).includes('Test page')));
 
-    await page.click('#pv-capture');
+    await page.click('#pv-more'); await page.click('#pv-more-menu .p5-row:has-text("Add screenshot to message")');
     check('Capture screenshot puts the page in the message, ready to mark up', await until(async () => !!(await page.$('#annotate-modal:not(.hidden)'))) && (await page.$$('.att-chip img, #attachments img')).length >= 0);
     await page.click('#an-cancel').catch(() => {});
 

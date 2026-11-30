@@ -346,8 +346,10 @@ app.get('/api/browser/status', (_req, res) => res.json({ available: browser.avai
 app.get('/api/browser/tabs/:id/screenshot', async (req, res) => {
   const tab = browser.getTab(req.params.id);
   if (!tab) return res.status(404).json({ error: 'That tab is closed.' });
-  try { res.json({ dataUrl: 'data:image/jpeg;base64,' + (await browser.screenshot(tab, { quality: 85 })), title: tab.title, url: tab.url }); } catch (e) { res.status(500).json({ error: e.message }); }
+  try { const png = req.query.format === 'png'; res.json({ dataUrl: (png ? 'data:image/png;base64,' : 'data:image/jpeg;base64,') + (await browser.screenshot(tab, png ? { format: 'png' } : { quality: 85 })), title: tab.title, url: tab.url }); } catch (e) { res.status(500).json({ error: e.message }); }
 });
+// ---------- p5-c ----------
+app.post('/api/browser/clear', async (req, res) => { try { res.json({ ok: await browser.clearData(String(req.body?.session || '')) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.delete('/api/browser/tabs/:id', async (req, res) => res.json({ ok: await browser.closeTab(req.params.id) }));
 
 // ---------- this PC's screen: remote desktop, computer use, the Android emulator ----------
