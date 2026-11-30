@@ -77,7 +77,7 @@ async function main() {
     check(label + ': rows in order', rows.join('|') === 'New|Search|Artifacts|Plugins|More', rows.join('|'));
     check(label + ': the old New row and scheduled clock are gone from view', !(await page.isVisible('.new-row')) && !(await page.isVisible('#search-btn')) && !(await page.isVisible('#filter-btn')));
     const r0 = await rect(page, '#side-nav .side-row'), ic = await rect(page, '#side-nav .side-row svg');
-    check(label + ': a row is 28px tall, 14px text, 8px radius', r0.h === 28 && r0.fs === '14px' && r0.br === '8px', JSON.stringify(r0));
+    check(label + ': a row is 28px tall, 12.5px text (measured against Desktop), 8px radius', r0.h === 28 && r0.fs === '12.5px' && r0.br === '8px', JSON.stringify(r0));
     check(label + ': its icon is 16px', ic.w === 16 && ic.h === 16, JSON.stringify(ic));
     const strip = await rect(page, '.sidebar-top'), sw28 = await rect(page, '#place-switch button');
     check(label + ': the title strip is 40px and the switch buttons 28x24', strip.h === 40 && sw28.w === 28 && sw28.h === 24, JSON.stringify([strip, sw28]));

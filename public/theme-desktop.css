@@ -2318,4 +2318,19 @@ html.embed .main { border-inline-start: 0; }
   /* A menu scrolls when it is long (overflow: auto), which also cut its submenu off at its own edge;
      the model menu is short, so it lets the effort list hang outside it. */
   #modeleffort-menu, #modeleffort-menu #model-menu { overflow: visible; max-height: none; }
+  /* Text and column, measured beside Desktop at the same window size: its words are about 10% smaller
+     than ours were (12.5px in the sidebar, 13.5px in the conversation and the box, 13px for the title) and
+     the conversation and the box keep to a narrower column with room either side. */
+  .side-row, .sidebar .session-item { font-size: 12.5px; }
+  .sidebar .project-group > summary { font-size: 11.5px; }
+  .prose, .msg.user .msg-body { font-size: 13.5px; }
+  .chat-title, .main > .topbar .chat-title { font-size: 13px; }
+  .composer > textarea#input { font-size: 13.5px; }
+  .composer-footrow .chip, .composer-footrow #new-bar .nb-chip { font-size: 12.5px; }
+  .thread, .empty { max-width: 40rem; }
+  .composer, .composer-footrow, .session-bar, .tasks-bar, .plan-box, .limit-banner { max-width: 40rem; margin-inline: auto; }
+  /* Desktop keeps a hairline under the top bar, and shows an answer's copy, read-aloud and time only
+     while the pointer is over it - the last answer too. */
+  .main > .topbar { border-bottom-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .msg.assistant:last-of-type:not(:hover) .msg-actions:not(.user-actions) { opacity: 0; }
 }

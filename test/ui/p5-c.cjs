@@ -167,7 +167,7 @@ async function main() {
     // ---------- the session title
     const tb = await rect(page, '.main > .topbar'), ct = await rect(page, '#chat-title-btn');
     check(label + ': the topbar is 44px, the title button 26px with a chevron', near(tb.h, 44) && near(ct.h, 26) && !!(await page.isVisible('#chat-title-btn .ct-chev')), tb.h + ' / ' + ct.h);
-    check(label + ': the title is 15px in the UI font, 500', (await css(page, '#chat-title', 'fontSize')) === '15px' && /Anthropic Sans|ui-sans-serif|system-ui/.test(await css(page, '#chat-title', 'fontFamily')) && (await css(page, '#chat-title', 'fontWeight')) === '500');
+    check(label + ': the title is 13px (measured against Desktop) in the UI font, 500', (await css(page, '#chat-title', 'fontSize')) === '13px' && /Anthropic Sans|ui-sans-serif|system-ui/.test(await css(page, '#chat-title', 'fontFamily')) && (await css(page, '#chat-title', 'fontWeight')) === '500');
     await page.click('#chat-title-btn');
     const rows = await page.$$eval('#title-menu > .p5-row, #title-menu > .menu-subwrap > .p5-row', (ns) => ns.map((n) => n.querySelector('.p5-l').textContent + (n.querySelector('.p5-h') ? ' ' + n.querySelector('.p5-h').textContent : '')));
     check(label + ': the title menu has every item, in order, with key hints', rows.join('|') === 'Open in|Rename R|Fork F|Copy link C|Transcript view|Archive A|Delete D', rows.join('|'));
