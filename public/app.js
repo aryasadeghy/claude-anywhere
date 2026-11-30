@@ -1103,7 +1103,7 @@
       const row = el('div', 'wt-row');
       const nm = el('span', 'nm', it.title || 'Untitled'); nm.title = it.from || ''; row.appendChild(nm);
       if (it.project) row.appendChild(el('span', 'tag', it.project));
-      row.appendChild(el('span', 'tag', relTime(it.at) + ' ago'));
+      row.appendChild(el('span', 'tag', ago(it.at)));
       const back = el('button', 'link-btn small', 'Restore'); back.type = 'button';
       back.addEventListener('click', async () => { try { await api(`/trash/${it.id}/restore`, { method: 'POST' }); await loadSessions(); openTrash(); } catch (e) { alert(e.message); } });
       row.appendChild(back);
@@ -1310,7 +1310,7 @@
     const header = el('div', 'parent-header');
     const from = el('span', null, 'Started by Claude from ');
     const link = el('a', 'link', parent.parentTitle || 'the parent session'); link.href = '#/s/' + parent.parentId;
-    header.appendChild(from); header.appendChild(link); header.appendChild(document.createTextNode(' ' + relTime(parent.startedAt) + ' ago'));
+    header.appendChild(from); header.appendChild(link); header.appendChild(document.createTextNode(' ' + ago(parent.startedAt)));
     const card = el('div', 'task-card');
     const head = el('div', 'task-card-head'); head.appendChild(el('span', 'label', 'Task')); head.appendChild(el('span', 't', parent.title || '')); card.appendChild(head);
     card.appendChild(el('div', 'task-card-prompt', parent.prompt || ''));
@@ -2237,7 +2237,8 @@
 
   const mb = (bytes) => (bytes > 0 ? Math.round(bytes / 1048576) + ' MB' : '');
   // relTime says "now" for the last minute, and "now ago" is not a thing.
-  const ago = (ms) => { const r = relTime(ms); return r === 'now' ? 'just now' : r + ' ago'; };
+  // relTime gives a date once a week has passed ("Nov 22"), and a date takes no "ago".
+  const ago = (ms) => { const r = relTime(ms); return r === 'now' ? 'just now' : /^\d+[mhd]$/.test(r) ? r + ' ago' : r; };
 
   // Two apps can be out of date at once, and they are not the same app: the one in your
   // hands, and the one on the computer answering this window. From a Mac driving the PC,
@@ -2374,7 +2375,7 @@
     log.classList.remove('hidden');
     if (j.running || j.at === undefined) { log.classList.remove('old'); log.textContent = j.text; if (j.running) followRebuild(); return; } // an older server does not report when it is from
     log.classList.add('old');
-    log.textContent = 'Last rebuild · ' + relTime(j.at) + ' ago' + (j.failed ? ' · failed' : '') + '\n' + j.text;
+    log.textContent = 'Last rebuild · ' + ago(j.at) + (j.failed ? ' · failed' : '') + '\n' + j.text;
   }
   let rebuildPoll = null;
   function followRebuild() {
@@ -9437,7 +9438,7 @@
   function phPush(title, paint) { phStack.push({ title, paint }); phShow(); }
   const navRow = (icon, title, sub, onClick) => {
     const b = el('button', 'ph-row'); b.type = 'button'; b.innerHTML = icon;
-    const t = el('span', 'ph-row-t'); const n = el('span', 'ph-row-n', title); n.dir = 'auto'; t.appendChild(n); if (sub) t.appendChild(el('span', 'ph-row-s', sub));
+    const t = el('span', 'ph-row-t'); const n = el('span', 'ph-row-n', title); n.dir = 'auto'; t.appendChild(n); if (sub) t.appendChild(el('span', 'ph-row-s', sub.split(' · ').map((x) => '\u2068' + x + '\u2069').join(' · ')));
     b.appendChild(t); b.addEventListener('click', onClick); return b;
   };
   const phLive = () => state.sessions.filter((s) => !s.archived);

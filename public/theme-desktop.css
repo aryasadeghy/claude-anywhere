@@ -2246,3 +2246,15 @@ html.embed .main { border-inline-start: 0; }
   /* The panel menu drops down from the top bar (menus open upward by default, for the box's). */
   #look-panel-menu { position: fixed; top: 46px; bottom: auto; inset-inline-end: 12px; inset-inline-start: auto; min-width: 220px; }
 }
+
+/* ---------- v98: the phone after the desktop look - its own top bar, a footer that stays at the foot ---------- */
+@media (max-width: 860px) {
+  /* The desktop's "What's new", panel button and start card are not the phone's. */
+  .look-whatsnew, .look-panel-btn, #look-panel-menu, .look-start { display: none !important; }
+  /* The footer (avatar, New) sat wherever the list ended on a pushed page, with rows above and below
+     it: it is pinned to the foot of the drawer, over a fade of the drawer's own colour, as the iOS app's. */
+  .sidebar .sidebar-bottom { position: fixed; inset-inline: 0; bottom: 0; z-index: 3; padding: 28px 14px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(to top, var(--bg-2) 62%, color-mix(in srgb, var(--bg-2) 0%, transparent)); }
+  .sidebar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
+  /* A Persian title starts by its icon, like the session rows (v92). */
+  .ph-row .ph-row-n, .ph-row .ph-row-s { text-align: left; }
+}
