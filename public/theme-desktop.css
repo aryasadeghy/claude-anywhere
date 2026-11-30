@@ -2333,4 +2333,37 @@ html.embed .main { border-inline-start: 0; }
      while the pointer is over it - the last answer too. */
   .main > .topbar { border-bottom-color: color-mix(in srgb, var(--ink) 9%, transparent); }
   .msg.assistant:last-of-type:not(:hover) .msg-actions:not(.user-actions) { opacity: 0; }
+  /* The right side as Desktop draws it (its screens): the panel button opens a pane that lists the
+     panes in its middle, with + at the top left and the panel button at the top right; the list
+     button opens the session's details as plain sections (no header), Environment as three rows
+     with icons and the rest under their names; a pressed top-bar button is a grey pill, not orange. */
+  .look-launcher { width: min(46vw, 640px); background: var(--look-main); border-inline-start: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  .ll-head { display: flex; align-items: center; height: 44px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  .ll-head .icon-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--ink-2); }
+  .ll-head .icon-btn.on { background: var(--look-pick); color: var(--ink); }
+  .ll-list { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 24px; }
+  .ll-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; width: min(220px, 100%); height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+  .ll-row:hover, .ll-row:focus-visible { background: var(--look-hover); outline: none; }
+  .ll-ic { display: grid; place-items: center; color: var(--ink-2); }
+  .ll-ic svg { width: 16px; height: 16px; }
+  .ll-hint { font-size: 12.5px; color: var(--ink-3); }
+  .main > .topbar .icon-btn.on, #pane-rail-btn.on, .look-panel-btn.on { background: var(--look-pick); color: var(--ink); }
+  .rail-panel:not(.look-launcher) { background: var(--look-main); border-inline-start: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  #rail .tp-head { display: none; }
+  #rail .rail-cards { padding: 14px 16px; gap: 0; }
+  #rail .rail-card { background: none; border: 0; border-radius: 0; padding: 12px 0; margin: 0; box-shadow: none; }
+  #rail .rail-card + .rail-card { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  #rail .rail-card-head { font-size: 13px; color: var(--ink-2); font-weight: 400; padding: 0 0 8px; }
+  .rail-env-row { display: flex; align-items: center; gap: 12px; height: 32px; font-size: 14px; color: var(--ink); }
+  .rail-env-ic { display: grid; place-items: center; color: var(--ink-2); }
+  .rail-env-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-env-r { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  /* The model, mode and context ring keep to one line in a narrow chat (a pane open beside it). */
+  .composer-footrow { flex-wrap: wrap; row-gap: 2px; }
+  .composer-footrow > .composer-left:has(#usage-btn) { flex: none; }
+  #rail .rail-card-title { font-weight: 400; }
+  /* With a pane open on the right, its own top row carries the panel button; the chat's bar does not repeat it. */
+  .app:has(#look-launcher:not(.hidden)) .look-panel-btn,
+  .app.look-pane-open .look-panel-btn { display: none !important; }
+  .app:not(.new) .composer-footrow { flex-wrap: nowrap; }
 }

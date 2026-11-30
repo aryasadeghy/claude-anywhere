@@ -4425,15 +4425,17 @@
     const seq = ++railSeq;
     if (!state.current) { railCards.innerHTML = '<div class="muted small pad">Open a session to see its rail.</div>'; return; }
     const cards = [];
-    cards.push(await railCard('environment', async (c) => {
+    cards.push(railCard('environment', async (c) => {
       const [me, git] = await Promise.all([api('/me').catch(() => null), api(`/sessions/${state.current}/git`).catch(() => null)]);
       if (seq !== railSeq) return;
-      c.appendChild(el('div', 'rail-line', me?.host || 'This computer'));
-      c.appendChild(el('div', 'rail-line muted small', state.cwd ? state.cwd.split(/[\\/]/).pop() + ' · ' + state.cwd : 'No folder'));
-      if (git?.git) c.appendChild(el('div', 'rail-line muted small', (git.worktree ? 'Worktree · ' : 'Branch · ') + git.branch));
-      if (me) c.appendChild(el('div', 'rail-line muted small', me.listensEverywhere ? `Reachable on your network${me.addresses?.length ? ' (' + me.addresses.length + ' address' + (me.addresses.length === 1 ? '' : 'es') + ')' : ''}` : 'Only this computer'));
+      // Desktop's Environment is three rows with an icon each: the computer (and whether it can be
+      // reached), the folder, the branch.
+      const envRow = (svg, text, right, title) => { const r = el('div', 'rail-env-row'); const i = el('span', 'rail-env-ic'); i.innerHTML = svg; r.appendChild(i); const t = el('span', 'rail-env-t', text); if (title) t.title = title; r.appendChild(t); if (right) r.appendChild(el('span', 'rail-env-r', right)); c.appendChild(r); };
+      envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg>', me?.host || 'This computer', me ? (me.listensEverywhere ? 'On your network' : 'This computer only') : '');
+      envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 3.5h9.5v13H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M3.5 13.5A1.5 1.5 0 0 1 5 12h9.5"/></svg>', state.cwd ? state.cwd.split(/[\\/]/).pop() : 'No folder', '', state.cwd || '');
+      if (git?.git) envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="5" r="1.8"/><circle cx="6" cy="15" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><path d="M6 6.8v6.4M14 8.3c0 3.2-8 1.6-8 4.9"/></svg>', git.branch, git.worktree ? 'Worktree' : '');
     }));
-    cards.push(await railCard('context', async (c, head) => {
+    cards.push(railCard('context', async (c, head) => {
       let data = null; try { data = await api(`/sessions/${state.current}/context`); } catch {}
       if (seq !== railSeq) return;
       const pct = data?.maxTokens ? Math.round((100 * data.totalTokens) / data.maxTokens) : null;
@@ -4449,7 +4451,7 @@
         c.appendChild(dd);
       } else if (data?.summaryOnly) c.appendChild(el('div', 'muted small', 'The full breakdown needs a live session.'));
     }));
-    cards.push(await railCard('connectors', async (c, head) => {
+    cards.push(railCard('connectors', async (c, head) => {
       let r = null; try { r = await api(`/connectors?cwd=${encodeURIComponent(state.cwd || '')}&sessionId=${state.current}`); } catch {}
       if (seq !== railSeq) return;
       const list = r?.connectors || [];
@@ -4471,7 +4473,7 @@
       }
       c.appendChild(dd);
     }));
-    cards.push(await railCard('outputs', async (c, head) => {
+    cards.push(railCard('outputs', async (c, head) => {
       let r = null; try { r = await api(`/sessions/${state.current}/outputs`); } catch {}
       if (seq !== railSeq) return;
       const list = r?.outputs || [];
@@ -4485,7 +4487,7 @@
         c.appendChild(row);
       }
     }));
-    cards.push(await railCard('changes', async (c) => {
+    cards.push(railCard('changes', async (c) => {
       const git = await api(`/sessions/${state.current}/git`).catch(() => null);
       if (seq !== railSeq) return;
       if (git?.git) {
@@ -4503,7 +4505,7 @@
         c.appendChild(b);
       }
     }));
-    cards.push(await railCard('servers', async (c) => {
+    cards.push(railCard('servers', async (c) => {
       await loadPorts();
       if (seq !== railSeq) return;
       const shown = pvPorts.filter((p) => p.dev); // dev servers, as Desktop's card shows - not every web port on the machine
@@ -4520,7 +4522,7 @@
         c.appendChild(row);
       }
     }));
-    cards.push(await railCard('tasks', async (c, head) => {
+    cards.push(railCard('tasks', async (c, head) => {
       const running = state.tasks.filter((t) => t.status === 'running');
       head.appendChild(el('span', 'rail-card-extra muted', String(running.length)));
       const row = el('button', 'rail-row rail-link', running.length ? running.length + ' task' + (running.length === 1 ? '' : 's') + ' running' : 'None running');
@@ -4529,7 +4531,17 @@
       c.appendChild(row);
     }));
     if (seq !== railSeq) return;
-    railCards.innerHTML = ''; for (const card of cards) if (card) railCards.appendChild(card);
+    // The first paint puts each section in as soon as it has loaded (Environment comes back at once,
+    // the servers list can take seconds, and the rail stood empty until the slowest); a repaint swaps
+    // them all at once so nothing jumps.
+    if (!railCards.querySelector('.rail-card')) {
+      railCards.innerHTML = '';
+      const slots = cards.map(() => railCards.appendChild(el('div', 'rail-slot')));
+      await Promise.all(cards.map((pr, i) => pr.then((card) => { if (seq === railSeq && card) slots[i].replaceWith(card); else slots[i].remove(); })));
+      return;
+    }
+    const done = await Promise.all(cards); if (seq !== railSeq) return;
+    railCards.innerHTML = ''; for (const card of done) if (card) railCards.appendChild(card);
   }
   // The rail's Changes card reuses the existing PR menu logic (renderPrMenu, below), just
   // drawn into a popover of its own so it is not fighting the session bar's for position.
@@ -9274,16 +9286,49 @@
   $('#pane-btns').after(panelBtn); panelBtn.after(panelMenu);
   // Every pane button there is (the remote-desktop one is added later by its own block), read when
   // the menu opens, so a pane added elsewhere shows up here without being listed twice.
-  menuFor('#look-panel-btn', '#look-panel-menu', (m) => {
-    m.innerHTML = '';
-    for (const b of document.querySelectorAll('#pane-btns > button')) {
-      if (b.id === 'pane-rail-btn' || b.classList.contains('hidden')) continue;
+  // Desktop's panel button opens a pane on the right that lists the panes with their keys (Changes,
+  // Browser, Terminal, Side chat); picking one fills the pane, and the button closes whatever is open.
+  const PANEL_SVG = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg>';
+  const launcher = el('aside', 'tasks-panel rail-panel look-launcher hidden'); launcher.id = 'look-launcher'; launcher.setAttribute('aria-label', 'Panels');
+  launcher.innerHTML = '<div class="ll-head"><button type="button" class="icon-btn ll-plus" title="Open a panel" aria-label="Open a panel"><svg viewBox="0 0 20 20" width="17" height="17"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="sb-spacer"></span><button type="button" class="icon-btn ll-close on" title="Hide panel" aria-label="Hide panel">' + PANEL_SVG + '</button></div><div class="ll-list" role="menu"></div>';
+  $('#rail').after(launcher);
+  const paneButtons = () => [...document.querySelectorAll('#pane-btns > button')].filter((b) => b.id !== 'pane-rail-btn' && !b.classList.contains('hidden'));
+  function paintLauncher() {
+    const list = launcher.querySelector('.ll-list'); list.innerHTML = '';
+    const row = (icon, label, hint, run, key) => {
+      const r = el('button', 'll-row'); r.type = 'button'; r.setAttribute('role', 'menuitem'); if (key) r.dataset.pane = key;
+      const i = el('span', 'll-ic'); i.innerHTML = icon; r.appendChild(i); r.appendChild(el('span', 'll-label', label)); r.appendChild(el('span', 'll-hint', hint));
+      r.addEventListener('click', run); list.appendChild(r);
+    };
+    for (const b of paneButtons()) {
       const label = (b.getAttribute('aria-label') || b.title || '').replace(/^(Show|Open) /, '').replace(/\s*\([^)]*\)\s*$/, '');
       const hint = (b.title.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
-      const it = item(label, '', b.classList.contains('on'), () => { m.classList.add('hidden'); b.click(); }, { hint });
-      it.dataset.pane = b.id.replace(/^pane-|-btn$/g, ''); m.appendChild(it);
+      row(b.querySelector('svg')?.outerHTML || '', label, hint, () => { closeLauncher(); b.click(); }, b.id.replace(/^pane-|-btn$/g, ''));
     }
+    // A side chat starts from a question, so its row puts /btw in the box, ready for one.
+    row('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>', 'Side chat', '', () => { closeLauncher(); input.value = '/btw '; input.dispatchEvent(new Event('input')); input.focus(); }, 'side-chat');
+  }
+  function openLauncher() { paintLauncher(); launcher.classList.remove('hidden'); panelBtn.classList.add('on'); }
+  function closeLauncher() { launcher.classList.add('hidden'); panelBtn.classList.remove('on'); }
+  launcher.querySelector('.ll-close').addEventListener('click', closeLauncher);
+  launcher.querySelector('.ll-plus').addEventListener('click', () => launcher.querySelector('.ll-row')?.focus());
+  panelBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); panelMenu.classList.add('hidden');
+    if (!launcher.classList.contains('hidden')) return closeLauncher();
+    // The pane buttons keep no "on" state of their own, so what is open is read off the panes.
+    const open = openPane();
+    if (open) open.querySelector('.look-hide-pane, [id$="-close"]')?.click(); else openLauncher();
   });
+  function openPane() { return document.querySelector(PANES_SEL.split(',').map((x) => x.trim() + ':not(.hidden)').join(',')); }
+  function paintPaneOpen() { const on = !!openPane(); app.classList.toggle('look-pane-open', on); if (on) closeLauncher(); }
+  // Another way into a pane (a shortcut, a link in the chat) leaves no launcher behind it.
+  const PANES_SEL = '#preview-panel, #terminal-panel, #changes-panel, #files-panel, #artifacts-panel, #btw-panel, #sd-panel';
+  for (const sel of PANES_SEL.split(',')) { const n = $(sel.trim()); if (n) new MutationObserver(paintPaneOpen).observe(n, { attributes: true, attributeFilter: ['class'] }); }
+  window.addEventListener('hashchange', closeLauncher);
+  // Desktop's panes end their top row with the same panel button (it closes them) and a picture-in-
+  // picture one where ours had "minimize": the icons follow it, the buttons do what they did.
+  for (const id of ['pv-close', 'term-close', 'ch-close', 'fx-close', 'art-close', 'btw-close']) { const b = $('#' + id); if (b) { b.innerHTML = PANEL_SVG; b.title = 'Hide panel'; b.setAttribute('aria-label', 'Hide panel'); b.classList.add('look-hide-pane'); } }
+  for (const id of ['pv-min', 'term-min']) { const b = $('#' + id); if (b) { b.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="4" width="15" height="12" rx="2"/><rect x="10" y="10" width="5.5" height="4" rx="1" fill="currentColor" stroke="none"/></svg>'; b.title = 'Picture in picture'; b.setAttribute('aria-label', 'Picture in picture'); } }
   // "What's new" on the new-session page: the release notes of the version running here.
   const whatsNew = el('button', 'look-whatsnew', "What’s new"); whatsNew.type = 'button'; whatsNew.id = 'look-whatsnew';
   whatsNew.addEventListener('click', () => openExternal('https://github.com/aryasadeghy/claude-anywhere/releases'));
