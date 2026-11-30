@@ -419,10 +419,10 @@
   menuFor('#account-btn', '#account-menu', (m) => {
     m.innerHTML = '';
     m.appendChild(el('div', 'menu-title', $('#sidebar-account').textContent || 'Account'));
-    m.appendChild(item('Settings…', '', false, () => { m.classList.add('hidden'); openSettings('general'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"><circle cx=\"10\" cy=\"10\" r=\"2.7\"/><path d=\"M10 1.9l1.1 2a6 6 0 0 1 1.7.7l2.2-.5 1.4 2.4-1.5 1.7a6 6 0 0 1 0 1.6l1.5 1.7-1.4 2.4-2.2-.5a6 6 0 0 1-1.7.7l-1.1 2h-2.8l-1.1-2a6 6 0 0 1-1.7-.7l-2.2.5-1.4-2.4 1.5-1.7a6 6 0 0 1 0-1.6L3.4 6.5l1.4-2.4 2.2.5a6 6 0 0 1 1.7-.7l1.1-2z\" stroke-linejoin=\"round\"/></svg>" }));
-    m.appendChild(item('Which computer…', ($('#sidebar-host').textContent || '').split(' · ').slice(0, 2).join(' · '), false, () => { m.classList.add('hidden'); openSettings('computers'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"8\" rx=\"1.4\"/><path d=\"M2.5 15h15\" stroke-linecap=\"round\"/></svg>" }));
+    m.appendChild(item('Settings…', '', false, () => { m.classList.add('hidden'); openSettings('general'); }, { hint: isMac ? '⌘,' : 'Ctrl+,', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"><circle cx=\"10\" cy=\"10\" r=\"2.7\"/><path d=\"M10 1.9l1.1 2a6 6 0 0 1 1.7.7l2.2-.5 1.4 2.4-1.5 1.7a6 6 0 0 1 0 1.6l1.5 1.7-1.4 2.4-2.2-.5a6 6 0 0 1-1.7.7l-1.1 2h-2.8l-1.1-2a6 6 0 0 1-1.7-.7l-2.2.5-1.4-2.4 1.5-1.7a6 6 0 0 1 0-1.6L3.4 6.5l1.4-2.4 2.2.5a6 6 0 0 1 1.7-.7l1.1-2z\" stroke-linejoin=\"round\"/></svg>" }));
+    m.appendChild(item('Which computer…', '', false, () => { m.classList.add('hidden'); openSettings('computers'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"8\" rx=\"1.4\"/><path d=\"M2.5 15h15\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Connectors & plugins…', '', false, () => { m.classList.add('hidden'); openSettings('connectors'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M7.5 3v4M12.5 3v4M5 7.5h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 14.5V18\" stroke-linecap=\"round\"/></svg>" }));
-    m.appendChild(item('Keyboard shortcuts', isMac ? '⌘/' : 'Ctrl+/', false, () => { m.classList.add('hidden'); openShortcuts(); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"5\" width=\"15\" height=\"10\" rx=\"1.6\"/><path d=\"M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8\" stroke-linecap=\"round\"/></svg>" }));
+    m.appendChild(item('Keyboard shortcuts', '', false, () => { m.classList.add('hidden'); openShortcuts(); }, { hint: isMac ? '⌘/' : 'Ctrl+/', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"5\" width=\"15\" height=\"10\" rx=\"1.6\"/><path d=\"M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Notifications…', '', false, () => { m.classList.add('hidden'); openSettings('notifications'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13z\" stroke-linejoin=\"round\"/><path d=\"M8.5 17.5a1.6 1.6 0 0 0 3 0\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(el('div', 'menu-sep'));
     m.appendChild(item('Switch Claude account…', '', false, () => { m.classList.add('hidden'); openSettings('account'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><circle cx=\"10\" cy=\"7\" r=\"3\"/><path d=\"M3.8 16.5a6.4 6.4 0 0 1 12.4 0\" stroke-linecap=\"round\"/></svg>" }));
@@ -1095,6 +1095,9 @@
     ctx.classList.remove('hidden');
     let items = [];
     try { items = (await api('/trash')).items || []; } catch (e) { ctx.innerHTML = ''; ctx.appendChild(el('div', 'note error', e.message)); return; }
+    // The search window may have opened while the list was read: it is in front now, and the trash list
+    // came back over it (and over its search box).
+    if (document.querySelector('#search-win:not(.hidden)')) return;
     ctx.innerHTML = '';
     ctx.classList.remove('hidden'); // the opening click has been and gone by now
     ctx.appendChild(el('div', 'menu-title', items.length ? items.length + ' in the trash' : 'Deleted sessions'));
@@ -1103,7 +1106,7 @@
       const row = el('div', 'wt-row');
       const nm = el('span', 'nm', it.title || 'Untitled'); nm.title = it.from || ''; row.appendChild(nm);
       if (it.project) row.appendChild(el('span', 'tag', it.project));
-      row.appendChild(el('span', 'tag', relTime(it.at) + ' ago'));
+      row.appendChild(el('span', 'tag', ago(it.at)));
       const back = el('button', 'link-btn small', 'Restore'); back.type = 'button';
       back.addEventListener('click', async () => { try { await api(`/trash/${it.id}/restore`, { method: 'POST' }); await loadSessions(); openTrash(); } catch (e) { alert(e.message); } });
       row.appendChild(back);
@@ -1310,7 +1313,7 @@
     const header = el('div', 'parent-header');
     const from = el('span', null, 'Started by Claude from ');
     const link = el('a', 'link', parent.parentTitle || 'the parent session'); link.href = '#/s/' + parent.parentId;
-    header.appendChild(from); header.appendChild(link); header.appendChild(document.createTextNode(' ' + relTime(parent.startedAt) + ' ago'));
+    header.appendChild(from); header.appendChild(link); header.appendChild(document.createTextNode(' ' + ago(parent.startedAt)));
     const card = el('div', 'task-card');
     const head = el('div', 'task-card-head'); head.appendChild(el('span', 'label', 'Task')); head.appendChild(el('span', 't', parent.title || '')); card.appendChild(head);
     card.appendChild(el('div', 'task-card-prompt', parent.prompt || ''));
@@ -1872,7 +1875,12 @@
     // The effort only when the model has levels and this is not its default one. One
     // chip for both, since the row under the box gives model and effort one menu, not two.
     const shown = effortsFor(state.model).includes(state.effort) && state.effort !== DEFAULT_EFFORT ? state.effort : '';
-    $('#model-label').textContent = name + (shown ? ' · ' + (EFFORT_NAMES[shown] || shown) : '') + (state.fast && fastFor(state.model) ? ' · Fast' : '');
+    const lab = $('#model-label'); lab.textContent = name;
+    // Desktop's chip always names the effort beside the model, in the quieter colour ("Opus 5.5 Extra").
+    const eff = effortsFor(state.model).length ? (state.effort || DEFAULT_EFFORT) : '';
+    if (eff) lab.appendChild(el('span', 'model-eff', ' ' + (EFFORT_NAMES[eff] || eff)));
+    if (state.fast && fastFor(state.model)) lab.appendChild(el('span', 'model-eff', ' · Fast'));
+    void shown;
   }
   function renderModeChip() { $('#mode-name').textContent = (MODES.find((x) => x.id === state.mode) || MODES[0]).name; }
   // Model, mode and effort belong to the session, like Desktop: a change is remembered for
@@ -1947,6 +1955,22 @@
     again.addEventListener('click', async (e) => { e.stopPropagation(); again.disabled = true; again.textContent = 'Asking…'; await loadModels(true); render(); });
     foot.appendChild(again);
     m.appendChild(foot);
+    // Desktop's menu puts effort one row down, "Effort  Max ›", and lists the levels beside it with a line
+    // on what effort costs; the slider below stays for the phone's sheet.
+    if (!phoneUI() && effortStops(state.model).length >= 2) {
+      m.appendChild(el('div', 'menu-sep'));
+      const cur = state.ultracode ? 'ultracode' : (state.effort || DEFAULT_EFFORT);
+      m.appendChild(p5Sub('Effort', EFFORT_NAMES[cur] || cur, (sub) => {
+        sub.classList.add('effort-sub');
+        sub.appendChild(el('div', 'effort-sub-note', 'Higher effort means more thorough responses, but takes longer and uses your limits faster.'));
+        for (const id of effortStops(state.model)) {
+          const r = p5Row(EFFORT_NAMES[id] || id, { sel: id === cur, onPick: () => { pickEffort(id); $('#modeleffort-menu').classList.add('hidden'); } });
+          if (id === DEFAULT_EFFORT) r.querySelector('.p5-l').appendChild(el('span', 'tag', 'Recommended'));
+          if (id === 'ultracode') r.classList.add('effort-ultra');
+          sub.appendChild(r);
+        }
+      }));
+    }
     // Effort lives in the same menu, under a divider, when this model takes levels.
     const stops = effortStops(state.model), pop = $('#effort-pop');
     pop.classList.toggle('hidden', stops.length < 2);
@@ -2237,7 +2261,8 @@
 
   const mb = (bytes) => (bytes > 0 ? Math.round(bytes / 1048576) + ' MB' : '');
   // relTime says "now" for the last minute, and "now ago" is not a thing.
-  const ago = (ms) => { const r = relTime(ms); return r === 'now' ? 'just now' : r + ' ago'; };
+  // relTime gives a date once a week has passed ("Nov 22"), and a date takes no "ago".
+  const ago = (ms) => { const r = relTime(ms); return r === 'now' ? 'just now' : /^\d+[mhd]$/.test(r) ? r + ' ago' : r; };
 
   // Two apps can be out of date at once, and they are not the same app: the one in your
   // hands, and the one on the computer answering this window. From a Mac driving the PC,
@@ -2374,7 +2399,7 @@
     log.classList.remove('hidden');
     if (j.running || j.at === undefined) { log.classList.remove('old'); log.textContent = j.text; if (j.running) followRebuild(); return; } // an older server does not report when it is from
     log.classList.add('old');
-    log.textContent = 'Last rebuild · ' + relTime(j.at) + ' ago' + (j.failed ? ' · failed' : '') + '\n' + j.text;
+    log.textContent = 'Last rebuild · ' + ago(j.at) + (j.failed ? ' · failed' : '') + '\n' + j.text;
   }
   let rebuildPoll = null;
   function followRebuild() {
@@ -4390,6 +4415,15 @@
     for (const evn of ['touchend', 'touchmove', 'touchcancel']) head.addEventListener(evn, () => clearTimeout(pressTimer), { passive: true });
     const body = el('div', 'rail-card-body');
     card.appendChild(body);
+    // Desktop opens the details with Environment shown and the rest as closed rows ("Context ›"); a
+    // click on the name opens one, and what was opened stays open across repaints and reloads.
+    if (id !== 'environment') {
+      const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem('cr.rail.open') || '[]')); } catch { return new Set(); } };
+      card.classList.add('rail-fold'); card.classList.toggle('open', openSet().has(id));
+      const chev = el('span', 'rail-chev'); chev.innerHTML = '<svg viewBox="0 0 20 20" width="12" height="12"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      head.querySelector('.rail-card-title').after(chev);
+      head.addEventListener('click', () => { const o = openSet(); card.classList.toggle('open'); if (card.classList.contains('open')) o.add(id); else o.delete(id); try { localStorage.setItem('cr.rail.open', JSON.stringify([...o])); } catch {} });
+    }
     try { await fill(body, head); } catch (e) { body.appendChild(el('div', 'muted small', e.message || 'Could not load.')); }
     return card;
   }
@@ -4400,15 +4434,17 @@
     const seq = ++railSeq;
     if (!state.current) { railCards.innerHTML = '<div class="muted small pad">Open a session to see its rail.</div>'; return; }
     const cards = [];
-    cards.push(await railCard('environment', async (c) => {
+    cards.push(railCard('environment', async (c) => {
       const [me, git] = await Promise.all([api('/me').catch(() => null), api(`/sessions/${state.current}/git`).catch(() => null)]);
       if (seq !== railSeq) return;
-      c.appendChild(el('div', 'rail-line', me?.host || 'This computer'));
-      c.appendChild(el('div', 'rail-line muted small', state.cwd ? state.cwd.split(/[\\/]/).pop() + ' · ' + state.cwd : 'No folder'));
-      if (git?.git) c.appendChild(el('div', 'rail-line muted small', (git.worktree ? 'Worktree · ' : 'Branch · ') + git.branch));
-      if (me) c.appendChild(el('div', 'rail-line muted small', me.listensEverywhere ? `Reachable on your network${me.addresses?.length ? ' (' + me.addresses.length + ' address' + (me.addresses.length === 1 ? '' : 'es') + ')' : ''}` : 'Only this computer'));
+      // Desktop's Environment is three rows with an icon each: the computer (and whether it can be
+      // reached), the folder, the branch.
+      const envRow = (svg, text, right, title) => { const r = el('div', 'rail-env-row'); const i = el('span', 'rail-env-ic'); i.innerHTML = svg; r.appendChild(i); const t = el('span', 'rail-env-t', text); if (title) t.title = title; r.appendChild(t); if (right) r.appendChild(el('span', 'rail-env-r', right)); c.appendChild(r); };
+      envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/></svg>', me?.host || 'This computer', me ? (me.listensEverywhere ? 'On your network' : 'This computer only') : '');
+      envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 3.5h9.5v13H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M3.5 13.5A1.5 1.5 0 0 1 5 12h9.5"/></svg>', state.cwd ? state.cwd.split(/[\\/]/).pop() : 'No folder', '', state.cwd || '');
+      if (git?.git) envRow('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="5" r="1.8"/><circle cx="6" cy="15" r="1.8"/><circle cx="14" cy="6.5" r="1.8"/><path d="M6 6.8v6.4M14 8.3c0 3.2-8 1.6-8 4.9"/></svg>', git.branch, git.worktree ? 'Worktree' : '');
     }));
-    cards.push(await railCard('context', async (c, head) => {
+    cards.push(railCard('context', async (c, head) => {
       let data = null; try { data = await api(`/sessions/${state.current}/context`); } catch {}
       if (seq !== railSeq) return;
       const pct = data?.maxTokens ? Math.round((100 * data.totalTokens) / data.maxTokens) : null;
@@ -4424,7 +4460,7 @@
         c.appendChild(dd);
       } else if (data?.summaryOnly) c.appendChild(el('div', 'muted small', 'The full breakdown needs a live session.'));
     }));
-    cards.push(await railCard('connectors', async (c, head) => {
+    cards.push(railCard('connectors', async (c, head) => {
       let r = null; try { r = await api(`/connectors?cwd=${encodeURIComponent(state.cwd || '')}&sessionId=${state.current}`); } catch {}
       if (seq !== railSeq) return;
       const list = r?.connectors || [];
@@ -4446,7 +4482,7 @@
       }
       c.appendChild(dd);
     }));
-    cards.push(await railCard('outputs', async (c, head) => {
+    cards.push(railCard('outputs', async (c, head) => {
       let r = null; try { r = await api(`/sessions/${state.current}/outputs`); } catch {}
       if (seq !== railSeq) return;
       const list = r?.outputs || [];
@@ -4460,7 +4496,7 @@
         c.appendChild(row);
       }
     }));
-    cards.push(await railCard('changes', async (c) => {
+    cards.push(railCard('changes', async (c) => {
       const git = await api(`/sessions/${state.current}/git`).catch(() => null);
       if (seq !== railSeq) return;
       if (git?.git) {
@@ -4478,7 +4514,7 @@
         c.appendChild(b);
       }
     }));
-    cards.push(await railCard('servers', async (c) => {
+    cards.push(railCard('servers', async (c) => {
       await loadPorts();
       if (seq !== railSeq) return;
       const shown = pvPorts.filter((p) => p.dev); // dev servers, as Desktop's card shows - not every web port on the machine
@@ -4495,7 +4531,7 @@
         c.appendChild(row);
       }
     }));
-    cards.push(await railCard('tasks', async (c, head) => {
+    cards.push(railCard('tasks', async (c, head) => {
       const running = state.tasks.filter((t) => t.status === 'running');
       head.appendChild(el('span', 'rail-card-extra muted', String(running.length)));
       const row = el('button', 'rail-row rail-link', running.length ? running.length + ' task' + (running.length === 1 ? '' : 's') + ' running' : 'None running');
@@ -4504,7 +4540,17 @@
       c.appendChild(row);
     }));
     if (seq !== railSeq) return;
-    railCards.innerHTML = ''; for (const card of cards) if (card) railCards.appendChild(card);
+    // The first paint puts each section in as soon as it has loaded (Environment comes back at once,
+    // the servers list can take seconds, and the rail stood empty until the slowest); a repaint swaps
+    // them all at once so nothing jumps.
+    if (!railCards.querySelector('.rail-card')) {
+      railCards.innerHTML = '';
+      const slots = cards.map(() => railCards.appendChild(el('div', 'rail-slot')));
+      await Promise.all(cards.map((pr, i) => pr.then((card) => { if (seq === railSeq && card) slots[i].replaceWith(card); else slots[i].remove(); })));
+      return;
+    }
+    const done = await Promise.all(cards); if (seq !== railSeq) return;
+    railCards.innerHTML = ''; for (const card of done) if (card) railCards.appendChild(card);
   }
   // The rail's Changes card reuses the existing PR menu logic (renderPrMenu, below), just
   // drawn into a popover of its own so it is not fighting the session bar's for position.
@@ -9249,16 +9295,49 @@
   $('#pane-btns').after(panelBtn); panelBtn.after(panelMenu);
   // Every pane button there is (the remote-desktop one is added later by its own block), read when
   // the menu opens, so a pane added elsewhere shows up here without being listed twice.
-  menuFor('#look-panel-btn', '#look-panel-menu', (m) => {
-    m.innerHTML = '';
-    for (const b of document.querySelectorAll('#pane-btns > button')) {
-      if (b.id === 'pane-rail-btn' || b.classList.contains('hidden')) continue;
+  // Desktop's panel button opens a pane on the right that lists the panes with their keys (Changes,
+  // Browser, Terminal, Side chat); picking one fills the pane, and the button closes whatever is open.
+  const PANEL_SVG = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg>';
+  const launcher = el('aside', 'tasks-panel rail-panel look-launcher hidden'); launcher.id = 'look-launcher'; launcher.setAttribute('aria-label', 'Panels');
+  launcher.innerHTML = '<div class="ll-head"><button type="button" class="icon-btn ll-plus" title="Open a panel" aria-label="Open a panel"><svg viewBox="0 0 20 20" width="17" height="17"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><span class="sb-spacer"></span><button type="button" class="icon-btn ll-close on" title="Hide panel" aria-label="Hide panel">' + PANEL_SVG + '</button></div><div class="ll-list" role="menu"></div>';
+  $('#rail').after(launcher);
+  const paneButtons = () => [...document.querySelectorAll('#pane-btns > button')].filter((b) => b.id !== 'pane-rail-btn' && !b.classList.contains('hidden'));
+  function paintLauncher() {
+    const list = launcher.querySelector('.ll-list'); list.innerHTML = '';
+    const row = (icon, label, hint, run, key) => {
+      const r = el('button', 'll-row'); r.type = 'button'; r.setAttribute('role', 'menuitem'); if (key) r.dataset.pane = key;
+      const i = el('span', 'll-ic'); i.innerHTML = icon; r.appendChild(i); r.appendChild(el('span', 'll-label', label)); r.appendChild(el('span', 'll-hint', hint));
+      r.addEventListener('click', run); list.appendChild(r);
+    };
+    for (const b of paneButtons()) {
       const label = (b.getAttribute('aria-label') || b.title || '').replace(/^(Show|Open) /, '').replace(/\s*\([^)]*\)\s*$/, '');
       const hint = (b.title.match(/\(([^)]+)\)\s*$/) || [])[1] || '';
-      const it = item(label, '', b.classList.contains('on'), () => { m.classList.add('hidden'); b.click(); }, { hint });
-      it.dataset.pane = b.id.replace(/^pane-|-btn$/g, ''); m.appendChild(it);
+      row(b.querySelector('svg')?.outerHTML || '', label, hint, () => { closeLauncher(); b.click(); }, b.id.replace(/^pane-|-btn$/g, ''));
     }
+    // A side chat starts from a question, so its row puts /btw in the box, ready for one.
+    row('<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>', 'Side chat', '', () => { closeLauncher(); input.value = '/btw '; input.dispatchEvent(new Event('input')); input.focus(); }, 'side-chat');
+  }
+  function openLauncher() { paintLauncher(); launcher.classList.remove('hidden'); panelBtn.classList.add('on'); }
+  function closeLauncher() { launcher.classList.add('hidden'); panelBtn.classList.remove('on'); }
+  launcher.querySelector('.ll-close').addEventListener('click', closeLauncher);
+  launcher.querySelector('.ll-plus').addEventListener('click', () => launcher.querySelector('.ll-row')?.focus());
+  panelBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); panelMenu.classList.add('hidden');
+    if (!launcher.classList.contains('hidden')) return closeLauncher();
+    // The pane buttons keep no "on" state of their own, so what is open is read off the panes.
+    const open = openPane();
+    if (open) open.querySelector('.look-hide-pane, [id$="-close"]')?.click(); else openLauncher();
   });
+  function openPane() { return document.querySelector(PANES_SEL.split(',').map((x) => x.trim() + ':not(.hidden)').join(',')); }
+  function paintPaneOpen() { const on = !!openPane(); app.classList.toggle('look-pane-open', on); if (on) closeLauncher(); }
+  // Another way into a pane (a shortcut, a link in the chat) leaves no launcher behind it.
+  const PANES_SEL = '#preview-panel, #terminal-panel, #changes-panel, #files-panel, #artifacts-panel, #btw-panel, #sd-panel';
+  for (const sel of PANES_SEL.split(',')) { const n = $(sel.trim()); if (n) new MutationObserver(paintPaneOpen).observe(n, { attributes: true, attributeFilter: ['class'] }); }
+  window.addEventListener('hashchange', closeLauncher);
+  // Desktop's panes end their top row with the same panel button (it closes them) and a picture-in-
+  // picture one where ours had "minimize": the icons follow it, the buttons do what they did.
+  for (const id of ['pv-close', 'term-close', 'ch-close', 'fx-close', 'art-close', 'btw-close']) { const b = $('#' + id); if (b) { b.innerHTML = PANEL_SVG; b.title = 'Hide panel'; b.setAttribute('aria-label', 'Hide panel'); b.classList.add('look-hide-pane'); } }
+  for (const id of ['pv-min', 'term-min']) { const b = $('#' + id); if (b) { b.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="4" width="15" height="12" rx="2"/><rect x="10" y="10" width="5.5" height="4" rx="1" fill="currentColor" stroke="none"/></svg>'; b.title = 'Picture in picture'; b.setAttribute('aria-label', 'Picture in picture'); } }
   // "What's new" on the new-session page: the release notes of the version running here.
   const whatsNew = el('button', 'look-whatsnew', "What’s new"); whatsNew.type = 'button'; whatsNew.id = 'look-whatsnew';
   whatsNew.addEventListener('click', () => openExternal('https://github.com/aryasadeghy/claude-anywhere/releases'));
@@ -9266,7 +9345,7 @@
   // Where a new Code session runs, as a card in the middle of the page (Desktop's empty state).
   const startCard = el('div', 'look-start'); startCard.id = 'look-start';
   startCard.innerHTML = '<div class="ls-card"><button type="button" class="ls-row" data-act="folder"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span class="ls-name"></span></button>'
-    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>This computer</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
+    + '<button type="button" class="ls-row ls-sub" data-act="computer"><span>Choose environment</span><svg class="chev" viewBox="0 0 20 20" width="12" height="12"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>'
     + '<div class="ls-card"><button type="button" class="ls-row" data-act="open"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/></svg><span>Choose a folder to work in</span></button></div>';
   $('#empty').appendChild(startCard);
   startCard.addEventListener('click', (e) => {
@@ -9282,6 +9361,37 @@
   }
   new MutationObserver(paintStart).observe($('#nb-folder-name'), { childList: true, characterData: true, subtree: true });
   paintStart();
+
+  // ---------- look: the Settings window as Desktop draws it ----------
+  // Desktop's list on the left has a search box and an icon on every row; typing keeps the rows whose
+  // pane mentions the words.
+  {
+    const nav = $('#settings-modal .set-nav');
+    const ICONS = {
+      general: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5l1.2 2.1a5.8 5.8 0 0 1 1.7.7l2.3-.5 1.5 2.5-1.6 1.8a6 6 0 0 1 0 1.8l1.6 1.8-1.5 2.5-2.3-.5a5.8 5.8 0 0 1-1.7.7L10 17.5l-1.2-2.1a5.8 5.8 0 0 1-1.7-.7l-2.3.5-1.5-2.5 1.6-1.8a6 6 0 0 1 0-1.8L3.3 7.3l1.5-2.5 2.3.5a5.8 5.8 0 0 1 1.7-.7z"/>',
+      account: '<circle cx="10" cy="6.8" r="3"/><path d="M4 16.5c.6-3 3-4.6 6-4.6s5.4 1.6 6 4.6"/>',
+      notifications: '<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.3 1.3H3.7z"/><path d="M8.3 16.8a1.8 1.8 0 0 0 3.4 0"/>',
+      remote: '<rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/>',
+      computers: '<rect x="3" y="4" width="10" height="7" rx="1.2"/><path d="M5.5 14h5"/><rect x="14" y="7" width="3.5" height="8" rx="1"/>',
+      connectors: '<path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5 6.5h10V10a5 5 0 0 1-10 0V6.5z"/><path d="M10 15v2.5"/>',
+      about: '<circle cx="10" cy="10" r="7"/><path d="M10 9v4.5"/><circle cx="10" cy="6.6" r=".7" fill="currentColor" stroke="none"/>',
+    };
+    for (const b of nav.querySelectorAll('.set-tab')) {
+      const d = ICONS[b.dataset.pane]; if (!d || b.querySelector('.set-tab-ic')) continue;
+      const i = el('span', 'set-tab-ic'); i.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+      b.prepend(i);
+    }
+    const find = el('input', 'set-find'); find.type = 'search'; find.placeholder = 'Search'; find.setAttribute('aria-label', 'Search settings');
+    nav.querySelector('.set-nav-title').after(find);
+    find.addEventListener('input', () => {
+      const q = find.value.trim().toLowerCase();
+      for (const b of nav.querySelectorAll('.set-tab')) {
+        const pane = document.querySelector('.set-pane[data-pane="' + b.dataset.pane + '"]');
+        const text = (b.textContent + ' ' + (pane ? pane.textContent : '')).toLowerCase();
+        b.classList.toggle('hidden', !!q && !text.includes(q));
+      }
+    });
+  }
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.
@@ -9437,7 +9547,7 @@
   function phPush(title, paint) { phStack.push({ title, paint }); phShow(); }
   const navRow = (icon, title, sub, onClick) => {
     const b = el('button', 'ph-row'); b.type = 'button'; b.innerHTML = icon;
-    const t = el('span', 'ph-row-t'); const n = el('span', 'ph-row-n', title); n.dir = 'auto'; t.appendChild(n); if (sub) t.appendChild(el('span', 'ph-row-s', sub));
+    const t = el('span', 'ph-row-t'); const n = el('span', 'ph-row-n', title); n.dir = 'auto'; t.appendChild(n); if (sub) t.appendChild(el('span', 'ph-row-s', sub.split(' · ').map((x) => '\u2068' + x + '\u2069').join(' · ')));
     b.appendChild(t); b.addEventListener('click', onClick); return b;
   };
   const phLive = () => state.sessions.filter((s) => !s.archived);

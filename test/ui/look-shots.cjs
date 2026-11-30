@@ -56,6 +56,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await shot('01-new');
   await go('#/s/' + s1); await page.waitForSelector('#thread .msg'); await shot('02-session');
   if (await page.$('#chat-title-btn')) { await page.click('#chat-title-btn'); await shot('03-title-menu'); await page.keyboard.press('Escape'); }
+  await page.click('#mode-btn'); await shot('09-mode-menu'); console.log('mode menu right edge', await page.$eval('#mode-menu', (m) => Math.round(m.getBoundingClientRect().right)), 'of', await page.evaluate(() => innerWidth)); await page.keyboard.press('Escape'); await page.mouse.click(5, 600);
+  await page.click('#model-btn'); await shot('10-model-menu'); await page.click('#model-menu .has-sub').catch(() => {}); await shot('10b-effort'); await page.mouse.click(5, 600);
+  await page.click('#account-btn'); await shot('11-account-menu'); await page.mouse.click(600, 300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#account-menu .menu-item')].find((x) => /Settings/.test(x.textContent)); }); await page.click('#account-btn'); await page.click('#account-menu .menu-item:has-text("Settings")'); await wait(500); await shot('12-settings'); await page.click('#settings-close'); await wait(300); await page.keyboard.press('Escape');
+  await page.click('#pane-rail-btn').catch(() => {}); await wait(600); console.log('rail:', await page.$eval('#rail', (r) => r.className + ' | ' + r.querySelector('#rail-cards').innerHTML.length + ' | ' + r.innerText.slice(0, 200).replace(/s+/g, ' '))); await shot('13-rail'); await page.click('#pane-rail-btn').catch(() => {});
+  await page.click('#look-panel-btn').catch(() => {}); await shot('14-panel'); await page.click('#look-launcher [data-pane="browser"]').catch(() => {}); await wait(800); await shot('15-browser'); await page.keyboard.press('Escape');
+  await page.click('#usage-btn').catch(() => {}); await shot('16-usage'); await page.mouse.click(900, 90);
   await page.keyboard.press('Control+k'); await wait(300); await shot('04-search'); await page.keyboard.press('Escape');
   await go('#/artifacts'); await shot('05-artifacts');
   await go('#/plugins'); await shot('06-plugins');

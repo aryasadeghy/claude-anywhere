@@ -14,7 +14,7 @@ const { pathToFileURL } = require('url');
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); if (!(await page.isVisible('#look-panel-btn'))) { const shut = await page.$$('.look-hide-pane'); for (const b of shut) if (await b.isVisible()) { await b.click(); break; } } await page.click('#look-panel-btn'); await page.click('#look-launcher [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are listed by the panel button; with one open, its own panel button closes it first, as in Desktop
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(50); } return false; };
@@ -49,7 +49,7 @@ async function main() {
   check('the + and microphone stay inside the box', await page.isVisible('#composer #attach-btn'));
   check('mode/model/usage moved to a row under the box', await page.$eval('#composer-footrow', (r) => r.contains(document.querySelector('#mode-btn')) && r.contains(document.querySelector('#model-btn')) && r.contains(document.querySelector('#usage-btn'))));
   await page.click('#model-btn');
-  check('one menu opens with both the model list and the effort slider', await until(async () => (await page.isVisible('#modeleffort-menu .menu-item')) && (await page.isVisible('#ef-track')), 5000));
+  check('one menu opens with both the model list and the effort row, Effort › on a desktop, the slider on a phone', await until(async () => (await page.isVisible('#modeleffort-menu .menu-item')) && ((await page.isVisible('#ef-track')) || (await page.isVisible('#model-menu .has-sub'))), 5000));
   await page.screenshot({ path: path.join(SHOTS, 'layout-modeleffort-menu.png') });
   await page.keyboard.press('Escape'); await page.click('#thread', { position: { x: 5, y: 5 } }).catch(() => {});
 

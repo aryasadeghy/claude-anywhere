@@ -19,7 +19,7 @@ const { pathToFileURL } = require('url');
 const SHOTS = path.join(__dirname, 'shots');
 const channel = process.env.PW_CHANNEL || undefined;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); await page.click('#look-panel-btn'); await page.click('#look-panel-menu [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are in the panel button's menu
+const pane = async (page, k) => { if (await page.isVisible('#pane-' + k + '-btn')) return page.click('#pane-' + k + '-btn'); if (!(await page.isVisible('#look-panel-btn'))) { const shut = await page.$$('.look-hide-pane'); for (const b of shut) if (await b.isVisible()) { await b.click(); break; } } await page.click('#look-panel-btn'); await page.click('#look-launcher [data-pane="' + k + '"]'); }; // on a desktop-width window the panes are listed by the panel button; with one open, its own panel button closes it first, as in Desktop
 let passed = 0, failed = 0;
 function check(name, ok, detail = '') { ok ? passed++ : failed++; console.log((ok ? 'ok    ' : 'FAIL  ') + name + (detail && !ok ? '  — ' + detail : '')); }
 const until = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch {} await wait(50); } return false; };
@@ -167,7 +167,7 @@ async function main() {
     // ---------- the session title
     const tb = await rect(page, '.main > .topbar'), ct = await rect(page, '#chat-title-btn');
     check(label + ': the topbar is 44px, the title button 26px with a chevron', near(tb.h, 44) && near(ct.h, 26) && !!(await page.isVisible('#chat-title-btn .ct-chev')), tb.h + ' / ' + ct.h);
-    check(label + ': the title is 15px in the UI font, 500', (await css(page, '#chat-title', 'fontSize')) === '15px' && /Anthropic Sans|ui-sans-serif|system-ui/.test(await css(page, '#chat-title', 'fontFamily')) && (await css(page, '#chat-title', 'fontWeight')) === '500');
+    check(label + ': the title is 13px (measured against Desktop) in the UI font, 500', (await css(page, '#chat-title', 'fontSize')) === '13px' && /Anthropic Sans|ui-sans-serif|system-ui/.test(await css(page, '#chat-title', 'fontFamily')) && (await css(page, '#chat-title', 'fontWeight')) === '500');
     await page.click('#chat-title-btn');
     const rows = await page.$$eval('#title-menu > .p5-row, #title-menu > .menu-subwrap > .p5-row', (ns) => ns.map((n) => n.querySelector('.p5-l').textContent + (n.querySelector('.p5-h') ? ' ' + n.querySelector('.p5-h').textContent : '')));
     check(label + ': the title menu has every item, in order, with key hints', rows.join('|') === 'Open in|Rename R|Fork F|Copy link C|Transcript view|Archive A|Delete D', rows.join('|'));

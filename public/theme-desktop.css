@@ -2246,3 +2246,189 @@ html.embed .main { border-inline-start: 0; }
   /* The panel menu drops down from the top bar (menus open upward by default, for the box's). */
   #look-panel-menu { position: fixed; top: 46px; bottom: auto; inset-inline-end: 12px; inset-inline-start: auto; min-width: 220px; }
 }
+
+/* ---------- v98: the phone after the desktop look - its own top bar, a footer that stays at the foot ---------- */
+@media (max-width: 860px) {
+  /* The desktop's "What's new", panel button and start card are not the phone's. */
+  .look-whatsnew, .look-panel-btn, #look-panel-menu, .look-start { display: none !important; }
+  /* The footer (avatar, New) sat wherever the list ended on a pushed page, with rows above and below
+     it: it is pinned to the foot of the drawer, over a fade of the drawer's own colour, as the iOS app's. */
+  .sidebar .sidebar-bottom { position: fixed; inset-inline: 0; bottom: 0; z-index: 3; padding: 28px 14px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(to top, var(--bg-2) 62%, color-mix(in srgb, var(--bg-2) 0%, transparent)); }
+  .sidebar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
+  /* A Persian title starts by its icon, like the session rows (v92). */
+  .ph-row .ph-row-n, .ph-row .ph-row-s { text-align: left; }
+}
+
+/* ---------- v99: the mode menu opens toward the window, now that its button sits at the right ---------- */
+@media (min-width: 861px) {
+  /* It was anchored on its left edge (from when the button sat at the left of the row) and ran off the
+     window's right side; like the model and context menus beside it, it now hangs from its right edge. */
+  .composer-footrow #mode-menu { inset-inline-start: auto; inset-inline-end: 0; }
+}
+
+/* ---------- v100: Desktop's dark colours, measured from its own screens (not estimated) ---------- */
+@media (min-width: 861px) {
+  /* Sampled from Claude Desktop's dark window: the conversation #191919, the sidebar #252525 (on a Mac
+     the wallpaper tints it), the box, menus and the user's bubble #303030 with no visible edge, a picked
+     row #4a4a4a, the New pill #454545, and no line under the top bar. */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --look-sb: #252525; --look-main: #191919; --look-raised: #303030; --user-bubble: #303030; --look-pick: #4a4a4a; --look-hover: #3a3a3a; } }
+  :root[data-theme="dark"] { --look-sb: #252525; --look-main: #191919; --look-raised: #303030; --user-bubble: #303030; --look-pick: #4a4a4a; --look-hover: #3a3a3a; }
+  :root { --look-pick: #e6e5e0; --look-hover: #eeede8; }
+  .composer { background: var(--look-raised); border-color: transparent; }
+  .main > .topbar { border-bottom-color: transparent; }
+  .sidebar .session-item.active { background: var(--look-pick); }
+  .sidebar .session-item:hover:not(.active), .side-row:hover { background: var(--look-hover); }
+  .side-row.on { background: var(--look-pick); }
+  .menu, .ctx-menu, .sw-card { background: var(--look-raised); }
+  /* The effort beside the model is the quieter word ("Opus 5.5 Extra"); the session bar with its diff and
+     Create PR is a raised sheet like the box, not a darker band. */
+  .model-eff { color: var(--ink-3); }
+  .session-bar { background: var(--look-raised); border-color: transparent; }
+  /* Positions, measured against the same screen at the same window size: a 240px sidebar whose list
+     starts right under a short title strip, the start card in the middle of the page, a 36px box that
+     sits near the foot of the window, and a chevron after the computer and folder under it. */
+  :root { --sidebar-w: 240px; }
+  .sidebar { padding-top: 4px; }
+  .sidebar-top { padding: 0 0 2px; min-height: 32px; }
+  .side-nav { margin-bottom: 4px; }
+  .app.new.look-code-new #empty { padding-top: 0; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .app.new.look-code-new #empty > * { pointer-events: auto; }
+  .app.new.look-code-new .look-start { margin-top: -40px; }
+  .composer { padding: 3px 6px; }
+  .composer > textarea#input { min-height: 22px; padding: 2px 4px; }
+  .composer #attach-btn, .composer #dictate-btn, .composer #send { width: 28px; height: 28px; }
+  .composer-wrap { padding-bottom: 6px; }
+  .composer-footrow { margin-top: 4px; }
+  .composer-footrow #new-bar .nb-chip:not(.nb-static)::after, .composer-footrow #new-bar .nb-static::after { content: ""; width: 5px; height: 5px; margin-inline-start: 6px; border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; }
+  /* The two hidden hover buttons (search, group and sort) sat between the name and its chevron, which
+     pushed the chevron away from the name: they go to the end with the +. */
+  .sidebar .project-group > summary .proj-act { order: 4; }
+  .sidebar .project-group > summary .proj-add { order: 3; margin-inline-start: auto; }
+  .sidebar .project-group > summary .chev { order: 2; margin-inline-start: 0; }
+  /* Desktop's row menu is "⋯", lying down, not "⋮". */
+  .sidebar .session-item .row-more svg { transform: rotate(90deg); }
+  /* Effort is a row with its own list beside it (above); the slider is the phone's. */
+  #modeleffort-menu #effort-pop { display: none !important; }
+  .effort-sub { min-width: 300px; }
+  .effort-sub-note { padding: 6px 10px 8px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
+  .effort-sub .tag { margin-inline-start: 8px; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink-2); }
+  .effort-sub .effort-ultra .p5-l { color: hsl(251 84.6% 74.5%); }
+  /* The menus under the box sit at the window's right edge: their submenus open to the left. */
+  .composer-footrow .menu-sub { inset-inline-start: auto; inset-inline-end: calc(100% - 2px); top: auto; bottom: -7px; }
+  /* A menu scrolls when it is long (overflow: auto), which also cut its submenu off at its own edge;
+     the model menu is short, so it lets the effort list hang outside it. */
+  #modeleffort-menu, #modeleffort-menu #model-menu { overflow: visible; max-height: none; }
+  /* Text and column, measured beside Desktop at the same window size: its words are about 10% smaller
+     than ours were (12.5px in the sidebar, 13.5px in the conversation and the box, 13px for the title) and
+     the conversation and the box keep to a narrower column with room either side. */
+  .side-row, .sidebar .session-item { font-size: 12.5px; }
+  .sidebar .project-group > summary { font-size: 11.5px; }
+  .prose, .msg.user .msg-body { font-size: 13.5px; }
+  .chat-title, .main > .topbar .chat-title { font-size: 13px; }
+  .composer > textarea#input { font-size: 13.5px; }
+  .composer-footrow .chip, .composer-footrow #new-bar .nb-chip { font-size: 12.5px; }
+  .thread, .empty { max-width: 40rem; }
+  .composer, .composer-footrow, .session-bar, .tasks-bar, .plan-box, .limit-banner { max-width: 40rem; margin-inline: auto; }
+  /* Desktop keeps a hairline under the top bar, and shows an answer's copy, read-aloud and time only
+     while the pointer is over it - the last answer too. */
+  .main > .topbar { border-bottom-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .msg.assistant:last-of-type:not(:hover) .msg-actions:not(.user-actions) { opacity: 0; }
+  /* The right side as Desktop draws it (its screens): the panel button opens a pane that lists the
+     panes in its middle, with + at the top left and the panel button at the top right; the list
+     button opens the session's details as plain sections (no header), Environment as three rows
+     with icons and the rest under their names; a pressed top-bar button is a grey pill, not orange. */
+  .look-launcher { width: min(46vw, 640px); background: var(--look-main); border-inline-start: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  .ll-head { display: flex; align-items: center; height: 44px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  .ll-head .icon-btn { width: 30px; height: 30px; border-radius: 8px; color: var(--ink-2); }
+  .ll-head .icon-btn.on { background: var(--look-pick); color: var(--ink); }
+  .ll-list { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 24px; }
+  .ll-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; width: min(220px, 100%); height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+  .ll-row:hover, .ll-row:focus-visible { background: var(--look-hover); outline: none; }
+  .ll-ic { display: grid; place-items: center; color: var(--ink-2); }
+  .ll-ic svg { width: 16px; height: 16px; }
+  .ll-hint { font-size: 12.5px; color: var(--ink-3); }
+  .main > .topbar .icon-btn.on, #pane-rail-btn.on, .look-panel-btn.on { background: var(--look-pick); color: var(--ink); }
+  .rail-panel:not(.look-launcher) { background: var(--look-main); border-inline-start: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  #rail .tp-head { display: none; }
+  #rail .rail-cards { padding: 14px 16px; gap: 0; }
+  #rail .rail-card { background: none; border: 0; border-radius: 0; padding: 12px 0; margin: 0; box-shadow: none; }
+  #rail .rail-card + .rail-card { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+  #rail .rail-card-head { font-size: 13px; color: var(--ink-2); font-weight: 400; padding: 0 0 8px; }
+  .rail-env-row { display: flex; align-items: center; gap: 12px; height: 32px; font-size: 14px; color: var(--ink); }
+  .rail-env-ic { display: grid; place-items: center; color: var(--ink-2); }
+  .rail-env-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rail-env-r { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  /* The model, mode and context ring keep to one line in a narrow chat (a pane open beside it). */
+  .composer-footrow { flex-wrap: wrap; row-gap: 2px; }
+  .composer-footrow > .composer-left:has(#usage-btn) { flex: none; }
+  #rail .rail-card-title { font-weight: 400; }
+  /* With a pane open on the right, its own top row carries the panel button; the chat's bar does not repeat it. */
+  .app:has(#look-launcher:not(.hidden)) .look-panel-btn,
+  .app.look-pane-open .look-panel-btn { display: none !important; }
+  .app:not(.new) .composer-footrow { flex-wrap: nowrap; }
+  /* The account menu was the sidebar's width less a margin: its rows wrapped, a shortcut ran into
+     "Keyboard shortcuts" and the last rows were cut off behind a scroll. Desktop's is a little wider
+     than its sidebar, one line a row, the whole list shown. */
+  #account-menu { inset-inline-end: auto; width: 280px; max-height: none; overflow: visible; }
+  /* One line a row: the icon, the name, and what it holds now (the computer, Off, the version) at the
+     right in the quieter colour, like a shortcut. */
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px 1fr auto; white-space: nowrap; padding-inline-end: 10px; }
+  #account-menu .menu-item.with-icon .desc { grid-column: 3; grid-row: 1; justify-self: end; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  #account-menu .menu-item.with-icon .hint { grid-column: 3; grid-row: 1; position: static; justify-self: end; }
+  #account-menu { max-height: calc(100vh - 72px); overflow-y: auto; }
+  /* The usage popover keeps its width (the narrow chat beside a pane squeezed it into wrapped words). */
+  #usage-pop { width: 340px; min-width: 340px; max-width: calc(100vw - 24px); }
+  #usage-pop .uc-foot { white-space: nowrap; gap: 12px; }
+  #usage-pop .uc-head { gap: 12px; } #usage-pop .uc-head > span:first-child { white-space: nowrap; }
+  #account-menu .menu-item.with-icon .desc { white-space: nowrap; }
+  /* Settings as Desktop's window: "Settings" as the window's title, a search box and an icon on every
+     row of the list, the list on the same surface as the pane, and quieter section titles. */
+  #settings-modal .set-card { background: var(--look-raised); }
+  #settings-modal .set-nav { background: none; width: 230px; padding: 14px 12px; border-inline-end-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+  #settings-modal .set-nav-title { font-size: 15px; color: var(--ink); padding: 0 6px 14px; }
+  .set-find { width: 100%; height: 32px; margin: 0 0 10px; padding: 0 10px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+  .set-find::placeholder { color: var(--ink-3); }
+  #settings-modal .set-tab { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
+  #settings-modal .set-tab.sel { background: var(--look-pick); }
+  #settings-modal .set-tab:hover:not(.sel) { background: var(--look-hover); }
+  .set-tab-ic { display: grid; place-items: center; color: var(--ink-2); }
+  #settings-modal .set-title { font-size: 15px; font-weight: 500; }
+  /* The name gives way to what sits at the right of its row (it ran under "DESKTOP-…"). */
+  #account-menu .menu-item.with-icon .menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; }
+  #rail .rail-fold > .rail-card-head { cursor: pointer; display: flex; align-items: center; gap: 6px; padding-bottom: 0; font-size: 14px; color: var(--ink); }
+  #rail .rail-fold > .rail-card-head .rail-card-extra { margin-inline-start: auto; }
+  #rail .rail-fold:not(.open) > .rail-card-body { display: none; }
+  #rail .rail-fold.open > .rail-card-head { padding-bottom: 8px; }
+  #rail .rail-fold.open .rail-chev svg { transform: rotate(90deg); }
+  .rail-chev { display: grid; place-items: center; color: var(--ink-2); }
+  #rail .rail-card-head { font-size: 14px; }
+  /* The account menu's names in full; only what sits at their right (the computer's name) is cut. */
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px auto minmax(0, 1fr); }
+  #account-menu .menu-item.with-icon .menu-label { overflow: visible; }
+  #account-menu .menu-item.with-icon .desc, #account-menu .menu-item.with-icon .hint { min-width: 0; max-width: none; text-align: end; }
+  /* Desktop's Settings window, measured on its screen: about 78% of the window's width and 86% of its
+     height, centred over a dimmed app; "Settings" and the x on a bar across the top with a line under
+     it; the list and the pane below, in smaller words (13px rows, 14px pane title). */
+  #settings-modal { background: rgba(0, 0, 0, .45); }
+  #settings-modal .set-card { position: relative; width: min(78vw, 1040px); height: min(86vh, 760px); padding-top: 44px; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); border-radius: 12px; }
+  #settings-modal .set-card::before { content: ""; position: absolute; inset: 44px 0 auto 0; height: 1px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  #settings-modal .set-nav-title { position: absolute; top: 0; left: 0; height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; }
+  #settings-modal .set-close { position: absolute; top: 7px; right: 10px; }
+  #settings-modal .set-nav { width: 210px; padding: 12px 10px; }
+  #settings-modal .set-tab { height: 28px; font-size: 13px; gap: 10px; }
+  .set-find { height: 28px; font-size: 13px; }
+  #settings-modal .set-title { font-size: 14px; }
+  #settings-modal .set-row { padding: 10px 0; }
+  #settings-modal .set-row .set-name, #settings-modal .set-label { font-size: 13px; }
+  #settings-modal .set-desc { font-size: 12px; }
+  /* The x sits on the bar, not inside the pane (the pane was its positioned parent). */
+  #settings-modal .set-body { position: static; }
+  /* Sampled from Desktop's Settings: the sheet #1f1f1f, its list a step darker (#191919), row names in
+     the regular weight, and small filled buttons instead of outlined ones. */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #settings-modal .set-card { background: #1f1f1f; } :root:not([data-theme="light"]) #settings-modal .set-nav { background: #191919; } }
+  :root[data-theme="dark"] #settings-modal .set-card { background: #1f1f1f; }
+  :root[data-theme="dark"] #settings-modal .set-nav { background: #191919; }
+  #settings-modal .set-row > div:first-child > :first-child, #settings-modal .set-row strong, #settings-modal .set-row b { font-weight: 400; }
+  #settings-modal .set-row .btn { height: 28px; padding: 0 12px; font-size: 13px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+}
