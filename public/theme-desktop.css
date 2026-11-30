@@ -2366,4 +2366,45 @@ html.embed .main { border-inline-start: 0; }
   .app:has(#look-launcher:not(.hidden)) .look-panel-btn,
   .app.look-pane-open .look-panel-btn { display: none !important; }
   .app:not(.new) .composer-footrow { flex-wrap: nowrap; }
+  /* The account menu was the sidebar's width less a margin: its rows wrapped, a shortcut ran into
+     "Keyboard shortcuts" and the last rows were cut off behind a scroll. Desktop's is a little wider
+     than its sidebar, one line a row, the whole list shown. */
+  #account-menu { inset-inline-end: auto; width: 280px; max-height: none; overflow: visible; }
+  /* One line a row: the icon, the name, and what it holds now (the computer, Off, the version) at the
+     right in the quieter colour, like a shortcut. */
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px 1fr auto; white-space: nowrap; padding-inline-end: 10px; }
+  #account-menu .menu-item.with-icon .desc { grid-column: 3; grid-row: 1; justify-self: end; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+  #account-menu .menu-item.with-icon .hint { grid-column: 3; grid-row: 1; position: static; justify-self: end; }
+  #account-menu { max-height: calc(100vh - 72px); overflow-y: auto; }
+  /* The usage popover keeps its width (the narrow chat beside a pane squeezed it into wrapped words). */
+  #usage-pop { width: 340px; min-width: 340px; max-width: calc(100vw - 24px); }
+  #usage-pop .uc-foot { white-space: nowrap; gap: 12px; }
+  #usage-pop .uc-head { gap: 12px; } #usage-pop .uc-head > span:first-child { white-space: nowrap; }
+  #account-menu .menu-item.with-icon .desc { white-space: nowrap; }
+  /* Settings as Desktop's window: "Settings" as the window's title, a search box and an icon on every
+     row of the list, the list on the same surface as the pane, and quieter section titles. */
+  #settings-modal .set-card { background: var(--look-raised); }
+  #settings-modal .set-nav { background: none; width: 230px; padding: 14px 12px; border-inline-end-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+  #settings-modal .set-nav-title { font-size: 15px; color: var(--ink); padding: 0 6px 14px; }
+  .set-find { width: 100%; height: 32px; margin: 0 0 10px; padding: 0 10px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+  .set-find::placeholder { color: var(--ink-3); }
+  #settings-modal .set-tab { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
+  #settings-modal .set-tab.sel { background: var(--look-pick); }
+  #settings-modal .set-tab:hover:not(.sel) { background: var(--look-hover); }
+  .set-tab-ic { display: grid; place-items: center; color: var(--ink-2); }
+  #settings-modal .set-title { font-size: 15px; font-weight: 500; }
+  /* The name gives way to what sits at the right of its row (it ran under "DESKTOP-…"). */
+  #account-menu .menu-item.with-icon .menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; }
+  #rail .rail-fold > .rail-card-head { cursor: pointer; display: flex; align-items: center; gap: 6px; padding-bottom: 0; font-size: 14px; color: var(--ink); }
+  #rail .rail-fold > .rail-card-head .rail-card-extra { margin-inline-start: auto; }
+  #rail .rail-fold:not(.open) > .rail-card-body { display: none; }
+  #rail .rail-fold.open > .rail-card-head { padding-bottom: 8px; }
+  #rail .rail-fold.open .rail-chev svg { transform: rotate(90deg); }
+  .rail-chev { display: grid; place-items: center; color: var(--ink-2); }
+  #rail .rail-card-head { font-size: 14px; }
+  /* The account menu's names in full; only what sits at their right (the computer's name) is cut. */
+  #account-menu .menu-item.with-icon { grid-template-columns: 16px auto minmax(0, 1fr); }
+  #account-menu .menu-item.with-icon .menu-label { overflow: visible; }
+  #account-menu .menu-item.with-icon .desc, #account-menu .menu-item.with-icon .hint { min-width: 0; max-width: none; text-align: end; }
 }

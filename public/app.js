@@ -420,7 +420,7 @@
     m.innerHTML = '';
     m.appendChild(el('div', 'menu-title', $('#sidebar-account').textContent || 'Account'));
     m.appendChild(item('Settings…', '', false, () => { m.classList.add('hidden'); openSettings('general'); }, { hint: isMac ? '⌘,' : 'Ctrl+,', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"><circle cx=\"10\" cy=\"10\" r=\"2.7\"/><path d=\"M10 1.9l1.1 2a6 6 0 0 1 1.7.7l2.2-.5 1.4 2.4-1.5 1.7a6 6 0 0 1 0 1.6l1.5 1.7-1.4 2.4-2.2-.5a6 6 0 0 1-1.7.7l-1.1 2h-2.8l-1.1-2a6 6 0 0 1-1.7-.7l-2.2.5-1.4-2.4 1.5-1.7a6 6 0 0 1 0-1.6L3.4 6.5l1.4-2.4 2.2.5a6 6 0 0 1 1.7-.7l1.1-2z\" stroke-linejoin=\"round\"/></svg>" }));
-    m.appendChild(item('Which computer…', ($('#sidebar-host').textContent || '').split(' · ').slice(0, 2).join(' · '), false, () => { m.classList.add('hidden'); openSettings('computers'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"8\" rx=\"1.4\"/><path d=\"M2.5 15h15\" stroke-linecap=\"round\"/></svg>" }));
+    m.appendChild(item('Which computer…', '', false, () => { m.classList.add('hidden'); openSettings('computers'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"8\" rx=\"1.4\"/><path d=\"M2.5 15h15\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Connectors & plugins…', '', false, () => { m.classList.add('hidden'); openSettings('connectors'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M7.5 3v4M12.5 3v4M5 7.5h10v2a5 5 0 0 1-5 5 5 5 0 0 1-5-5z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 14.5V18\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Keyboard shortcuts', '', false, () => { m.classList.add('hidden'); openShortcuts(); }, { hint: isMac ? '⌘/' : 'Ctrl+/', icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"2.5\" y=\"5\" width=\"15\" height=\"10\" rx=\"1.6\"/><path d=\"M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8\" stroke-linecap=\"round\"/></svg>" }));
     m.appendChild(item('Notifications…', '', false, () => { m.classList.add('hidden'); openSettings('notifications'); }, { icon: "<svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13z\" stroke-linejoin=\"round\"/><path d=\"M8.5 17.5a1.6 1.6 0 0 0 3 0\" stroke-linecap=\"round\"/></svg>" }));
@@ -4415,6 +4415,15 @@
     for (const evn of ['touchend', 'touchmove', 'touchcancel']) head.addEventListener(evn, () => clearTimeout(pressTimer), { passive: true });
     const body = el('div', 'rail-card-body');
     card.appendChild(body);
+    // Desktop opens the details with Environment shown and the rest as closed rows ("Context ›"); a
+    // click on the name opens one, and what was opened stays open across repaints and reloads.
+    if (id !== 'environment') {
+      const openSet = () => { try { return new Set(JSON.parse(localStorage.getItem('cr.rail.open') || '[]')); } catch { return new Set(); } };
+      card.classList.add('rail-fold'); card.classList.toggle('open', openSet().has(id));
+      const chev = el('span', 'rail-chev'); chev.innerHTML = '<svg viewBox="0 0 20 20" width="12" height="12"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      head.querySelector('.rail-card-title').after(chev);
+      head.addEventListener('click', () => { const o = openSet(); card.classList.toggle('open'); if (card.classList.contains('open')) o.add(id); else o.delete(id); try { localStorage.setItem('cr.rail.open', JSON.stringify([...o])); } catch {} });
+    }
     try { await fill(body, head); } catch (e) { body.appendChild(el('div', 'muted small', e.message || 'Could not load.')); }
     return card;
   }
@@ -9352,6 +9361,37 @@
   }
   new MutationObserver(paintStart).observe($('#nb-folder-name'), { childList: true, characterData: true, subtree: true });
   paintStart();
+
+  // ---------- look: the Settings window as Desktop draws it ----------
+  // Desktop's list on the left has a search box and an icon on every row; typing keeps the rows whose
+  // pane mentions the words.
+  {
+    const nav = $('#settings-modal .set-nav');
+    const ICONS = {
+      general: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5l1.2 2.1a5.8 5.8 0 0 1 1.7.7l2.3-.5 1.5 2.5-1.6 1.8a6 6 0 0 1 0 1.8l1.6 1.8-1.5 2.5-2.3-.5a5.8 5.8 0 0 1-1.7.7L10 17.5l-1.2-2.1a5.8 5.8 0 0 1-1.7-.7l-2.3.5-1.5-2.5 1.6-1.8a6 6 0 0 1 0-1.8L3.3 7.3l1.5-2.5 2.3.5a5.8 5.8 0 0 1 1.7-.7z"/>',
+      account: '<circle cx="10" cy="6.8" r="3"/><path d="M4 16.5c.6-3 3-4.6 6-4.6s5.4 1.6 6 4.6"/>',
+      notifications: '<path d="M5 13.5V9a5 5 0 0 1 10 0v4.5l1.3 1.3H3.7z"/><path d="M8.3 16.8a1.8 1.8 0 0 0 3.4 0"/>',
+      remote: '<rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 16.5h6M10 13.5v3"/>',
+      computers: '<rect x="3" y="4" width="10" height="7" rx="1.2"/><path d="M5.5 14h5"/><rect x="14" y="7" width="3.5" height="8" rx="1"/>',
+      connectors: '<path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5 6.5h10V10a5 5 0 0 1-10 0V6.5z"/><path d="M10 15v2.5"/>',
+      about: '<circle cx="10" cy="10" r="7"/><path d="M10 9v4.5"/><circle cx="10" cy="6.6" r=".7" fill="currentColor" stroke="none"/>',
+    };
+    for (const b of nav.querySelectorAll('.set-tab')) {
+      const d = ICONS[b.dataset.pane]; if (!d || b.querySelector('.set-tab-ic')) continue;
+      const i = el('span', 'set-tab-ic'); i.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+      b.prepend(i);
+    }
+    const find = el('input', 'set-find'); find.type = 'search'; find.placeholder = 'Search'; find.setAttribute('aria-label', 'Search settings');
+    nav.querySelector('.set-nav-title').after(find);
+    find.addEventListener('input', () => {
+      const q = find.value.trim().toLowerCase();
+      for (const b of nav.querySelectorAll('.set-tab')) {
+        const pane = document.querySelector('.set-pane[data-pane="' + b.dataset.pane + '"]');
+        const text = (b.textContent + ' ' + (pane ? pane.textContent : '')).toLowerCase();
+        b.classList.toggle('hidden', !!q && !text.includes(q));
+      }
+    });
+  }
 
   // ---------- routing ----------
   // Opening a session fetches and renders its whole transcript, seconds for a big one.
