@@ -2431,4 +2431,28 @@ html.embed .main { border-inline-start: 0; }
   :root[data-theme="dark"] #settings-modal .set-nav { background: #191919; }
   #settings-modal .set-row > div:first-child > :first-child, #settings-modal .set-row strong, #settings-modal .set-row b { font-weight: 400; }
   #settings-modal .set-row .btn { height: 28px; padding: 0 12px; font-size: 13px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+  /* Search, Artifacts, Plugins and the menus against Desktop's screens at the same size: the search window
+     about 54% of the window wide with regular-weight titles; a page has no top bar above its title, a
+     28px title, 13px pills and left-aligned tile names; menus in 13px, the mode menu wide enough that
+     its descriptions keep to one line. */
+  .sw-card { width: min(540px, 90vw); }
+  .sw-row .sw-title, .sw-row .sw-sub { font-weight: 400; }
+  .sw-row { font-size: 13px; height: 26px; }
+  .sw-tab { font-size: 13px; padding: 3px 8px; }
+  .sw-head input { font-size: 14px; }
+  .app.page-open .main > .topbar { display: none; }
+  .pg-col > h1, .pg-title, #page-view h1 { font-size: 28px; }
+  .pg-pill { font-size: 13px; padding: 4px 10px; }
+  .pg-tile { text-align: start; font-size: 12.5px; font-weight: 400; }
+  #title-menu .p5-row, #title-menu .menu-item, #mode-menu .menu-item { font-size: 13px; }
+  #title-menu .p5-row { height: 28px; }
+  #title-menu { width: 200px; min-width: 0; }
+  #mode-menu { min-width: 300px; }
+  #mode-menu .menu-item .desc { white-space: nowrap; }
+}
+
+/* ---------- v101: the phone as the Claude iOS app - a message's buttons come with a tap ---------- */
+@media (max-width: 860px) {
+  .msg.user .msg-actions.user-actions { display: none; }
+  .msg.user.tapped .msg-actions.user-actions { display: flex; opacity: 1; }
 }

@@ -253,6 +253,7 @@ async function main() {
   check('a dev server is running', await until(() => listening(port), 8000));
   await page.evaluate(() => localStorage.setItem('cr.rail', '1'));
   await page.reload(); await page.waitForSelector('#thread .msg'); await wait(800);
+  await until(async () => { const h = await page.$('.rail-fold:not(.open) > .rail-card-head:has-text("Servers")'); if (h) await h.click(); return !!(await page.$('.rail-fold.open > .rail-card-head:has-text("Servers")')); }, 10000); // sections other than Environment start closed, like Desktop's
   check('the Servers card lists it', await until(() => page.isVisible(`.rail-row:has-text("localhost:${port}") .rail-stop`), 15000));
   await page.screenshot({ path: path.join(SHOTS, 'notify-servers-stop.png') });
   const refused = await fetch(app.base + '/api/preview/stop', { method: 'POST', headers: H, body: JSON.stringify({ port: Number(new URL(app.base).port) }) });

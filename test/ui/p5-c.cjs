@@ -173,7 +173,7 @@ async function main() {
     check(label + ': the title menu has every item, in order, with key hints', rows.join('|') === 'Open in|Rename R|Fork F|Copy link C|Transcript view|Archive A|Delete D', rows.join('|'));
     check(label + ': ...separated in four groups', (await page.$$('#title-menu > .menu-sep')).length === 3);
     const tm = await rect(page, '#title-menu');
-    check(label + ': the menu is 240px wide, rows 32px, Delete red', near(tm.w, 240) && near((await rect(page, '#title-menu .p5-row')).h, 32) && (await css(page, '#title-menu .p5-row.danger', 'color')) !== (await css(page, '#title-menu .p5-row', 'color')));
+    check(label + ': the menu is 200px wide, rows 28px, Delete red', near(tm.w, 200) && near((await rect(page, '#title-menu .p5-row')).h, 28) && (await css(page, '#title-menu .p5-row.danger', 'color')) !== (await css(page, '#title-menu .p5-row', 'color')));
     await page.hover('#title-menu .menu-subwrap');
     check(label + ': Open in lists Editor, Terminal, Files', (await page.$$eval('#title-menu .menu-sub .p5-l', (ns) => ns.slice(0, 3).map((n) => n.textContent))).join('|') === 'Editor|Terminal|Files');
     await shot('title-menu');
