@@ -58,7 +58,7 @@ jobs:
           - part: browser, history, settings
             suites: browser history claude-code browser-real tasks chrome p5-c
           - part: turns and the box
-            suites: realtime queue controls composer queue-controls layout routines app-voice updates screen phone-nav chat-code p5-a
+            suites: realtime queue controls composer queue-controls layout routines app-voice updates screen phone-nav chat-code p5-a model-menu
           - part: files, terminal, conversation
             suites: files files-pane terminal conversation git sessions sessions-tools artifacts notify phone-chat p5-b
     steps:

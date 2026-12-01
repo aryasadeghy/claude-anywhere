@@ -1938,6 +1938,18 @@
       if (state.fast && !fastFor(x.value)) { state.fast = false; localStorage.removeItem('cr.fast'); patch.fast = false; }
       renderModelChip(); renderEffortChip(); $('#modeleffort-menu').classList.add('hidden'); pushControls(patch);
     }, { hint: x.value === state.model ? '' : String(i + 1), tag: x.discount ? '−' + x.discount + '%' : '' })))));
+    // Desktop's model menu lists the first few and puts the rest under "More models ›": with every model
+    // Claude Code offers in one column (fourteen, some days) the menu ran off the top of the window.
+    if (!phoneUI()) {
+      const rows = [...m.children].filter((c) => c.classList.contains('menu-item'));
+      if (rows.length > 5) {
+        const keep = new Set(rows.slice(0, 4)); const cur = rows.find((r) => r.classList.contains('sel')); if (cur) keep.add(cur);
+        const rest = rows.filter((r) => !keep.has(r));
+        m.querySelectorAll('.menu-title').forEach((t) => t.remove()); m.querySelectorAll('.menu-sep').forEach((t) => t.remove());
+        m.appendChild(el('div', 'menu-sep'));
+        m.appendChild(p5Sub('More models', '', (sub) => { sub.classList.add('more-models-sub'); for (const r of rest) sub.appendChild(r); }));
+      }
+    }
     if (fastFor(state.model)) {
       m.appendChild(el('div', 'menu-sep'));
       const row = el('div', 'menu-item menu-switch'); row.title = FAST_ABOUT;

@@ -9,6 +9,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **The model menu fits the window.** With every model Claude Code offers (fourteen) it ran off the top of
+  the screen; like Desktop's it lists the first four and puts the rest under "More models".
+- **The sidebar's colour** is Claude's own #1f1f1f beside the conversation's #191919 (it was lighter,
+  measured from a Mac screen where the wallpaper tints Desktop's sidebar).
+
+### Fixed
+
 - **The phone as the iOS app.** The drawer follows Group by (it showed a flat Recents whatever was ticked);
   menus are iOS's: one short row per choice, a check, no keyboard shortcuts, wide enough that nothing wraps
   (the session menu wrapped every word); Settings' panes are grouped cards with filled buttons; the avatar
