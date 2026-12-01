@@ -49,6 +49,8 @@ async function main() {
   mk(3, 'Translate a recipe', path.join(chats, 'c2'), 20);
   mk(4, 'Water the herbs', project, 30);
   await until(async () => (await call('/sessions')).length >= 4, 8000);
+  // The drawer follows Group by now; these checks are about its flat Recents, which is None.
+  await call('/sidebar/prefs', { method: 'POST', body: JSON.stringify({ groupBy: 'none' }) });
 
   const titles = (page) => page.$$eval('#session-list .session-item .t', (ns) => ns.map((n) => n.textContent.trim()));
   async function launch(browserType, opts) {

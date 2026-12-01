@@ -56,6 +56,8 @@ async function main() {
   arts.create(s1, { id: 'bed-plan', title: 'Bed plan', type: 'html', content: '<h1>Raised beds</h1>' });
   arts.create(s4, { id: 'herb-notes', title: 'Herb notes', type: 'markdown', content: '# Herbs' });
   await until(async () => (await call('/sessions')).length >= 4, 8000);
+  // The drawer follows Group by now; these checks are about its flat Recents, which is None.
+  await call('/sidebar/prefs', { method: 'POST', body: JSON.stringify({ groupBy: 'none' }) });
   await call('/sessions/' + s4 + '/pin', { method: 'POST', body: JSON.stringify({ pinned: true }) });
 
   async function open(browserType, opts, hash = '/s/' + s1) {

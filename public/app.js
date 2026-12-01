@@ -1547,7 +1547,9 @@
     }
     const q = (state.search || '').trim().toLowerCase();
     // The phone's drawer is one flat Recents like the Claude app; the project view is its Projects page.
-    const phoneFlat = phoneUI();
+    // The phone's drawer follows the Group by menu too (it showed a flat Recents whatever was ticked);
+    // None is its flat list, the iOS app's own.
+    const phoneFlat = phoneUI() && state.view.group === 'none';
     const byProject = !phoneFlat && state.view.group === 'project';
     const byNone = phoneFlat || state.view.group === 'none';
     const manual = manualOrder();

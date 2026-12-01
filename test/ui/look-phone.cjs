@@ -43,6 +43,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.click('#ph-nav [data-nav="artifacts"]'); await page.waitForSelector('#ph-page .ph-row'); await wait(300); await shot('03-artifacts');
   await page.evaluate(() => { const s = document.querySelector('#sidebar'); s.scrollTop = s.scrollHeight; document.querySelectorAll('#ph-page, .ph-page-body').forEach((n) => { n.scrollTop = n.scrollHeight; }); });
   await shot('04-artifacts-end');
+  // The drawer's sort menu, the session's menu and Settings' panes, each from a fresh page.
+  const freshPh = async () => { await page.goto(app.base + '/#/s/' + s1); await page.reload(); await page.waitForSelector('#thread .msg'); await wait(600); };
+  await freshPh(); await page.click('#sidebar-open'); await wait(400); await page.click('#filter-btn'); await wait(300); await shot('05-filter-menu');
+  await freshPh(); await page.click('#session-menu-btn').catch(() => {}); await wait(300); await shot('06-session-menu');
+  await freshPh(); await page.click('#sidebar-open'); await wait(400); await page.click('#search-btn'); await wait(300); await shot('07-drawer-search');
+  await freshPh(); await page.click('#sidebar-open'); await wait(400); await page.click('#account-btn'); await wait(500); await shot('08-settings');
+  for (const row of ['General', 'Notifications', 'Connectors', 'Computers']) { await page.click('#set-home [data-row="' + row + '"]').catch(() => {}); await wait(500); await shot('09-settings-' + row.toLowerCase()); await page.click('#set-ph-left').catch(() => {}); await wait(300); }
   console.log('errors:', errors.join(' | ') || 'none');
   await b.close(); await app.stop(); await fake.stop?.();
 })().catch((e) => { console.error(e); process.exit(1); });
