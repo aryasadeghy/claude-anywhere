@@ -2456,3 +2456,49 @@ html.embed .main { border-inline-start: 0; }
   .msg.user .msg-actions.user-actions { display: none; }
   .msg.user.tapped .msg-actions.user-actions { display: flex; opacity: 1; }
 }
+
+/* ---------- v102: the phone's menus, drawer and Settings panes as the iOS app draws them ---------- */
+@media (max-width: 860px) {
+  :root { --ph-card: #ffffff; --ph-fill: #e9e9eb; --ph-menu: #f9f9f9; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ph-card: #1c1c1e; --ph-fill: #2c2c2e; --ph-menu: #252525; } }
+  :root[data-theme="dark"] { --ph-card: #1c1c1e; --ph-fill: #2c2c2e; --ph-menu: #252525; }
+
+  /* Pulling at the top of the drawer or the chat dragged the whole page: the scrollers keep the pull. */
+  html, body { overscroll-behavior: none; }
+  .sidebar, #scroll, .ph-page-body, #settings-modal .set-card, #settings-modal .set-body { overscroll-behavior-y: contain; }
+
+  /* iOS menus: a short row per choice, no explanation under it, a check for the chosen one, a hairline
+     between rows; wide enough that nothing wraps (the session menu wrapped a word a line). */
+  .menu:not(.composer-pop):not(.sheet-menu) { min-width: 250px; max-width: calc(100vw - 32px); padding: 0; border: 0; border-radius: 14px; background: var(--ph-menu); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); overflow: hidden auto; }
+  .menu .menu-item { min-height: 44px; padding: 11px 16px; border-radius: 0; font-size: 17px; }
+  .menu .menu-item + .menu-item { box-shadow: inset 0 .5px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+  .menu .menu-item .desc { display: none; }
+  .menu .menu-title { padding: 10px 16px 6px; font-size: 13px; color: var(--ink-3); }
+  .menu .menu-sep { height: 8px; margin: 0; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+  /* The search box under the drawer's buttons: iOS's filled field, no outline. */
+  .sidebar .sidebar-search > input { height: 40px; border: 0; border-radius: 12px; background: var(--ph-fill); font-size: 17px; padding: 0 14px; }
+
+  /* The avatar and New on one line at the foot of the drawer, the iOS app's bottom row. */
+  .sidebar .sidebar-bottom { display: flex; flex-direction: row; align-items: center; gap: 14px; }
+  .sidebar .sidebar-bottom #account-btn { flex: none; margin: 0; }
+  .sidebar .sidebar-bottom .ph-new { margin: 0 auto 0 0; }
+
+  /* Settings panes as iOS's grouped lists: each setting a rounded card on the sheet, its explanation
+     beneath its name, filled buttons and an iOS segmented control. */
+  #settings-modal .set-pane.on { padding: 4px 16px 32px; }
+  #settings-modal .set-pane .set-row { margin: 0 0 10px; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--ph-card); }
+  #settings-modal .set-pane .set-row .btn { align-self: flex-start; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ph-fill); color: var(--ink); font-size: 15px; }
+  #settings-modal .set-seg { padding: 2px; border-radius: 9px; background: var(--ph-fill); }
+  #settings-modal .set-opt { padding: 6px 12px; font-size: 13px; border-radius: 7px; }
+  #settings-modal .set-opt.on { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  #settings-modal .set-name { font-size: 17px; }
+  #settings-modal .set-desc { font-size: 13px; }
+  /* A phone has no keyboard, so the menus carry no shortcuts; every row but the first has the same
+     hairline; the session menu is as wide as the iOS app's, its names on one line. */
+  .menu .menu-item .hint { display: none; }
+  .menu .menu-item + .menu-item { box-shadow: none; }
+  .menu .menu-item:not(:first-child) { border-top: .5px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+  .menu .menu-item .menu-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #session-menu.menu { left: auto !important; inset-inline-start: auto !important; right: 16px !important; inset-inline-end: 16px !important; width: 270px; }
+}

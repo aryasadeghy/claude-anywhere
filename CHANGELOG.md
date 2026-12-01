@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The phone as the iOS app.** The drawer follows Group by (it showed a flat Recents whatever was ticked);
+  menus are iOS's: one short row per choice, a check, no keyboard shortcuts, wide enough that nothing wraps
+  (the session menu wrapped every word); Settings' panes are grouped cards with filled buttons; the avatar
+  and New sit on one row; pulling at the top no longer drags the whole page.
+
 ## [0.16.1] — 2026-11-30
 
 ### Fixed
