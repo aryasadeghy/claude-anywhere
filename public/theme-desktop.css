@@ -2502,3 +2502,13 @@ html.embed .main { border-inline-start: 0; }
   .menu .menu-item .menu-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #session-menu.menu { left: auto !important; inset-inline-start: auto !important; right: 16px !important; inset-inline-end: 16px !important; width: 270px; }
 }
+
+/* ---------- v103: the sidebar's colour from Claude's own window, and a model menu that fits ---------- */
+@media (min-width: 861px) {
+  /* Sampled again from a Claude window with nothing behind it: the sidebar is #1f1f1f beside the
+     conversation's #191919 (the earlier #252525 came from a Mac screen where the wallpaper tints it). */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --look-sb: #1f1f1f; } }
+  :root[data-theme="dark"] { --look-sb: #1f1f1f; }
+  .more-models-sub { width: 300px; max-height: min(70vh, 560px); overflow-y: auto; }
+  .more-models-sub .menu-item { white-space: normal; }
+}
