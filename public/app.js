@@ -2149,6 +2149,9 @@
     m.appendChild(item('Terminal', 'PowerShell or your shell, right here', false, () => { m.classList.add('hidden'); toggleTerminal(); }, { hint: 'Ctrl+`' }));
     m.appendChild(item('Remote desktop', 'This PC\'s screen, mouse and keyboard, when you need them', sdOpen && sd.src.startsWith('pc'), () => { m.classList.add('hidden'); openScreen('pc:1'); }));
     m.appendChild(item('Android emulator', 'An emulator on this PC, to watch and use', sdOpen && sd.src.startsWith('android'), () => { m.classList.add('hidden'); openScreen('android:' + (sd.droid?.devices?.find((d) => d.state === 'device')?.serial || '')); }));
+    // Only where the server is a Mac with Xcode: anywhere else there is nothing to offer, not an error.
+    if (typeof sdPeek === 'function') sdPeek();
+    if (sd.status?.ios) m.appendChild(item('iOS Simulator', 'A simulator on this Mac, to watch and use', sdOpen && sd.src.startsWith('ios'), () => { m.classList.add('hidden'); openScreen('ios:' + (sd.ios?.devices?.find((d) => d.booted)?.udid || '')); }));
     // The rail itself is desktop-width only, but its cards (as a sheet) reach the phone from here.
     m.appendChild(item('Session rail', '', railOpen, () => { m.classList.add('hidden'); toggleRail(); }));
     // Session chapters: MarkChapter, or a message pinned from its own menu.
@@ -5356,17 +5359,18 @@
     if (row && !row.disabled) { e.preventDefault(); row.click(); }
   }, true);
 
-  // ---------- screen: this PC's remote desktop and the Android emulator, in one pane ----------
+  // ---------- screen: this PC's remote desktop, the Android emulator and the iOS Simulator, in one pane ----------
   // lib/screen.mjs streams a display of the PC running the server, lib/android.mjs an emulator's
-  // screen: pictures down a websocket, pointer and keys back up, as the Browser pane does with its
+  // screen, lib/ios-sim.mjs a simulator's on a Mac: pictures down a websocket, pointer and keys back up, as the Browser pane does with its
   // Chrome. Nothing runs on the PC until the pane opens, and closing it stops the pictures. The
   // person asked for AnyDesk when they need it, not a desktop that is always being watched.
   var sdOpen = false; // var: the other panes close this one through the observer below
-  const sd = { ws: null, src: 'pc:1', size: { w: 0, h: 0 }, status: null, droid: null, displays: [], touch: rvCoarse, stopped: false, seq: 0 };
+  const sd = { ws: null, src: 'pc:1', size: { w: 0, h: 0 }, status: null, droid: null, ios: null, displays: [], touch: rvCoarse, stopped: false, seq: 0 };
   const sdApple = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') || /iPhone|iPad/.test(navigator.userAgent);
   // A group of computer-use steps reads as Desktop's does: "Used your computer", "Used the device".
   for (const n of ['request_access', 'screenshot', 'zoom', 'left_click', 'right_click', 'middle_click', 'double_click', 'triple_click', 'mouse_move', 'left_click_drag', 'scroll', 'type', 'key', 'open_application', 'list_apps', 'switch_display', 'cursor_position', 'wait']) TOOL_KIND['mcp__claude-anywhere__' + n] = 'computer';
   TOOL_KIND['mcp__claude-anywhere__android_control'] = 'device';
+  TOOL_KIND['mcp__claude-anywhere__ios_simulator'] = 'device';
   const SD_ICON = '<svg viewBox="0 0 20 20" width="17" height="17"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 16.5h6M10 13.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   const sdPanel = el('aside', 'tasks-panel sd-panel hidden'); sdPanel.id = 'sd-panel'; sdPanel.setAttribute('aria-label', 'Remote desktop');
   sdPanel.innerHTML = `<div class="tp-head sd-head">
@@ -5381,6 +5385,7 @@
       <button id="sd-close" class="icon-btn small" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 20 20" width="15" height="15"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </div>
     <div id="sd-note" class="pv-note muted small hidden"></div>
+    <div id="sd-ios-note" class="pv-note muted small hidden"></div>
     <div id="sd-stage" class="sd-stage"><img class="sd-img" alt="" draggable="false"><textarea class="rv-kbd sd-input" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on the remote screen"></textarea><div class="sd-card hidden"></div></div>`;
   $('#files-panel').after(sdPanel);
   const sdStage = $('#sd-stage'), sdImg = sdPanel.querySelector('.sd-img'), sdKbd = sdPanel.querySelector('.sd-input'), sdCard = sdPanel.querySelector('.sd-card'), sdNoteEl = $('#sd-note');
@@ -5388,6 +5393,10 @@
   const sdNote = (t) => { sdNoteEl.textContent = t; sdNoteEl.classList.remove('hidden'); clearTimeout(sdNoteTimer); sdNoteTimer = setTimeout(() => sdNoteEl.classList.add('hidden'), 6000); };
   const sdPaneBtn = el('button', 'icon-btn'); sdPaneBtn.id = 'pane-screen-btn'; sdPaneBtn.type = 'button'; sdPaneBtn.title = 'Remote desktop'; sdPaneBtn.setAttribute('aria-label', 'Remote desktop'); sdPaneBtn.innerHTML = SD_ICON;
   $('#pane-btns').appendChild(sdPaneBtn);
+  // The session menu offers the iOS Simulator only when the server can run one, so that is asked
+  // before the pane ever opens - quietly: api() signs the page out on a 401, and this may run before sign-in.
+  var sdPeek = () => { if (sd.status || !state.token) return; fetch('/api/screen/status', { headers: { Authorization: 'Bearer ' + state.token } }).then((r) => (r.ok ? r.json() : null)).then((s) => { if (s && !sd.status) sd.status = s; }).catch(() => {}); };
+  sdPeek();
   sdPaneBtn.addEventListener('click', () => (sdOpen ? closeScreen() : openScreen()));
   // Another pane opening takes the place this one had.
   new MutationObserver(() => { if (sdOpen && [...document.querySelectorAll('.tasks-panel')].some((p) => p !== sdPanel && !p.classList.contains('hidden') && !p.classList.contains('mini') && !p.classList.contains('rail-panel'))) closeScreen(); })
@@ -5412,15 +5421,15 @@
   $('#sd-close').addEventListener('click', closeScreen);
   // Claude attached to an emulator: the pane comes forward on it, as the Browser does for its tab.
   function sdShow(ev) {
-    if (ev.source !== 'android') return;
-    const want = 'android:' + ev.serial;
+    if (ev.source !== 'android' && ev.source !== 'ios') return;
+    const want = ev.source === 'ios' ? 'ios:' + ev.udid : 'android:' + ev.serial;
     if (sdOpen && sd.src === want) return;
     openScreen(want);
   }
 
   async function sdRefresh() {
-    const [s, a] = await Promise.all([api('/screen/status').catch(() => null), api('/android/status').catch(() => null)]);
-    sd.status = s; sd.droid = a;
+    const [s, a, i] = await Promise.all([api('/screen/status').catch(() => null), api('/android/status').catch(() => null), api('/ios/status').catch(() => null)]);
+    sd.status = s; sd.droid = a; sd.ios = i;
     sdSources();
   }
   function sdSources() {
@@ -5432,14 +5441,22 @@
     for (const d of devs) add('android:' + d.serial, 'Android · ' + (d.avd || d.serial));
     for (const avd of sd.droid?.avds || []) if (!devs.some((d) => d.avd === avd)) add('boot:' + avd, 'Android · start ' + avd);
     if (!devs.length) add('android:', 'Android emulator');
-    if (![...sel.options].some((o) => o.value === sd.src)) sd.src = sd.src.startsWith('android') && devs[0] ? 'android:' + devs[0].serial : sd.src.startsWith('android') ? 'android:' : 'pc:1';
+    // Booted simulators to watch, the rest to boot - "iPhone 16 Pro · iOS 18.2", as Xcode names them.
+    const sims = sd.ios?.available ? sd.ios.devices || [] : [];
+    for (const d of sims) add((d.booted ? 'ios:' : 'iosboot:') + d.udid, (d.booted ? '' : 'Start ') + d.label);
+    if (sd.ios?.available && !sims.some((d) => d.booted)) add('ios:', 'iOS Simulator');
+    if (![...sel.options].some((o) => o.value === sd.src)) {
+      const firstSim = sims.find((d) => d.booted);
+      sd.src = sd.src.startsWith('android') ? (devs[0] ? 'android:' + devs[0].serial : 'android:') : sd.src.startsWith('ios') && sd.ios?.available ? (firstSim ? 'ios:' + firstSim.udid : 'ios:') : 'pc:1';
+    }
     sel.value = sd.src;
-    $('#sd-title').textContent = sd.src.startsWith('pc') ? 'Remote desktop' : 'Android emulator';
+    $('#sd-title').textContent = sd.src.startsWith('pc') ? 'Remote desktop' : sd.src.startsWith('ios') ? 'iOS Simulator' : 'Android emulator';
     paintSdButtons();
   }
   $('#sd-source').addEventListener('change', async (e) => {
     const v = e.target.value;
     if (v.startsWith('boot:')) return sdBoot(v.slice(5));
+    if (v.startsWith('iosboot:')) return sdBootIos(v.slice(8));
     const samePc = v.startsWith('pc:') && sd.src.startsWith('pc:') && sd.ws;
     sd.src = v; sdSources();
     if (samePc) { sd.ws.send(JSON.stringify({ t: 'display', id: Number(v.slice(3)) })); return; }
@@ -5448,6 +5465,12 @@
   async function sdBoot(avd) {
     sdDisconnect(); sdCardShow('Starting ' + avd + '…', 'Android takes a minute or two to boot the first time. Its window opens on the PC too.');
     try { const r = await api('/android/boot', { method: 'POST', body: JSON.stringify({ avd }) }); sd.src = 'android:' + r.device.serial; } catch (x) { sdCardShow('Could not start ' + avd, x.message); return; }
+    await sdRefresh(); sdConnect();
+  }
+  async function sdBootIos(udid) {
+    const d = sd.ios?.devices?.find((x) => x.udid === udid);
+    sdDisconnect(); sdCardShow('Starting ' + (d?.label || 'the simulator') + '…', 'iOS takes a little while to boot the first time. Simulator opens on the Mac too.');
+    try { const r = await api('/ios/boot', { method: 'POST', body: JSON.stringify({ udid }) }); sd.src = 'ios:' + r.device.udid; } catch (x) { sdCardShow('Could not start ' + (d?.label || 'the simulator'), x.message); return; }
     await sdRefresh(); sdConnect();
   }
   function paintSdButtons() {
@@ -5482,7 +5505,7 @@
   function sdDisconnect() {
     const ws = sd.ws; sd.ws = null; sd.seq++;
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
-    sdStage.classList.remove('live'); $('#sd-live').classList.add('hidden');
+    sdStage.classList.remove('live'); $('#sd-live').classList.add('hidden'); $('#sd-ios-note').classList.add('hidden');
     const prev = sdImg.src; sdImg.removeAttribute('src'); if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
   }
   function sdConnect() {
@@ -5497,12 +5520,25 @@
       for (const avd of avds) { const b = el('button', 'btn btn-ghost', 'Start ' + avd); b.type = 'button'; b.addEventListener('click', () => sdBoot(avd)); box.appendChild(b); }
       return sdCardShow('No emulator is running', 'Start one of your virtual devices. Its window opens on the PC too.', box);
     }
+    const ios = sd.src.startsWith('ios');
+    if (ios && !sd.ios?.available) return sdCardShow('No iOS Simulator here', sd.ios?.message || 'The iOS Simulator runs on a Mac with Xcode.');
+    if (ios && sd.src === 'ios:') {
+      const sims = sd.ios.devices || [];
+      if (!sims.length) return sdCardShow('No simulator yet', 'Add one in Xcode\'s Devices and Simulators window, then open this again.');
+      const box = el('div', 'sd-card-actions');
+      for (const d of sims.slice(0, 6)) { const b = el('button', 'btn btn-ghost', 'Start ' + d.label); b.type = 'button'; b.addEventListener('click', () => sdBootIos(d.udid)); box.appendChild(b); }
+      return sdCardShow('No simulator is booted', 'Start one of your simulators. Simulator opens on the Mac too.', box);
+    }
+    if (ios) return sdStream('/api/ios/ws?', { udid: sd.src.slice(4) });
     if (!android && sd.status && !sd.status.supported) return sdCardShow('Windows only for now', 'Remote desktop works when claude-anywhere runs on a Windows PC.');
     if (!android && sd.status && !sd.status.remoteDesktop) return sdOffCard();
+    sdStream(android ? '/api/android/ws?' : '/api/screen/ws?', android ? { serial: sd.src.slice(8) } : {});
+  }
+  function sdStream(url, params) {
     sdCardShow('Connecting…', '');
     const seq = sd.seq;
-    const q = new URLSearchParams({ token: state.token || '', ...(android ? { serial: sd.src.slice(8) } : {}) });
-    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (android ? '/api/android/ws?' : '/api/screen/ws?') + q);
+    const q = new URLSearchParams({ token: state.token || '', ...params });
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + url + q);
     ws.binaryType = 'blob';
     sd.ws = ws; sd.size = { w: 0, h: 0 };
     ws.onopen = () => sdSize();
@@ -5528,6 +5564,9 @@
       else if (m.t === 'off') { if (sd.status) sd.status.remoteDesktop = false; sdOffCard(); }
       else if (m.t === 'stopped') { sd.stopped = true; const b = el('button', 'btn btn-ghost', 'Connect again'); b.type = 'button'; b.addEventListener('click', sdConnect); const box = el('div', 'sd-card-actions'); box.appendChild(b); sdCardShow('Stopped on the PC', m.text || 'Someone at the PC pressed Stop on its banner.', box); }
       else if (m.t === 'nosdk') sdCardShow('No Android SDK on this computer', m.text);
+      // Without idb the simulator can be watched but not touched: how to fix that stays above the picture.
+      // The commands in it are `quoted`, to be copied: shown as code, not as backticks.
+      else if (m.t === 'device' && m.input === false) { const n = $('#sd-ios-note'); n.textContent = ''; String(m.text || '').split('`').forEach((part, i) => n.append(i % 2 ? el('code', null, part) : part)); n.classList.remove('hidden'); }
       else if (m.t === 'error') sdCardShow('Could not connect', m.text);
       else if (m.t === 'note') sdNote(m.text);
     };
@@ -5590,7 +5629,7 @@
       if (tg.dragging) { moveEv = e; if (!moveRaf) moveRaf = requestAnimationFrame(() => { moveRaf = 0; if (moveEv) sdSend({ t: 'mouse', type: 'move', ...sdPt(moveEv) }); }); }
       return;
     }
-    if (sd.src.startsWith('android')) return; // a phone screen has no pointer between touches
+    if (sd.src.startsWith('android') || sd.src.startsWith('ios')) return; // a phone screen has no pointer between touches
     moveEv = e;
     if (!moveRaf) moveRaf = requestAnimationFrame(() => { moveRaf = 0; if (moveEv) sdSend({ t: 'mouse', type: 'move', ...sdPt(moveEv) }); });
   });
@@ -5652,6 +5691,7 @@
   menuFor('#sd-keys', '#sd-keys-menu', (m) => {
     m.innerHTML = '';
     const sp = (label, name, desc) => m.appendChild(item(label, desc || '', false, () => { m.classList.add('hidden'); sdSend({ t: 'special', name }); }));
+    if (sd.src.startsWith('ios')) { sp('Home', 'home'); sp('Lock', 'lock'); sp('Side button', 'side_button'); sp('Siri', 'siri'); return; }
     if (sd.src.startsWith('android')) { sp('Back', 'back'); sp('Home', 'home'); sp('Recent apps', 'recents'); sp('Power', 'power'); sp('Volume up', 'volume_up'); sp('Volume down', 'volume_down'); return; }
     sp('Windows key', 'win'); sp('Alt+Tab', 'alttab'); sp('Task Manager', 'taskmgr', 'Ctrl+Shift+Esc'); sp('Show desktop', 'showdesktop', 'Windows+D');
     const cad = item('Ctrl+Alt+Del', 'Not possible from here', false, () => { m.classList.add('hidden'); sdNote(sd.status?.cad || 'Ctrl+Alt+Del cannot be sent: Windows takes it only from a keyboard at the PC itself.'); });

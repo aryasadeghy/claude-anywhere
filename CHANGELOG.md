@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The iOS Simulator, on a Mac.** The Remote desktop pane lists your simulators next to the Android
+  emulator ("iPhone 16 Pro · iOS 18.2"); picking one boots it and shows it live, and a click is a tap, a
+  drag a swipe, typing types. Claude gets `ios_simulator` to boot one, install the `.app` it built, launch
+  it, open a link, take screenshots, tap, swipe and type while you watch. It uses Xcode's `simctl`, and
+  Facebook's idb for touch and keys; without idb the simulator can be watched and the pane says how to
+  install it. Anywhere but a Mac nothing changes.
+
 ## [0.16.2] — 2026-12-01
 
 ### Fixed

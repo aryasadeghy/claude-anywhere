@@ -60,6 +60,7 @@ import { stopPort } from './lib/ports.mjs';
 import * as browser from './lib/browser.mjs';
 import * as screen from './lib/screen.mjs';
 import * as android from './lib/android.mjs';
+import * as iosSim from './lib/ios-sim.mjs';
 import { getAuth, activeAccount, setActive, setToken, clearToken, setProvider, clearProvider, classifyToken, envFor, localSource, verifyEnv, candidateEnv, candidateProviderEnv } from './lib/auth.mjs';
 import { findByName, searchContents, officePreview, writeFileChecked } from './lib/files.mjs';
 import { sessionOutputs } from './lib/outputs.mjs';
@@ -352,13 +353,13 @@ app.get('/api/browser/tabs/:id/screenshot', async (req, res) => {
 app.post('/api/browser/clear', async (req, res) => { try { res.json({ ok: await browser.clearData(String(req.body?.session || '')) }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.delete('/api/browser/tabs/:id', async (req, res) => res.json({ ok: await browser.closeTab(req.params.id) }));
 
-// ---------- this PC's screen: remote desktop, computer use, the Android emulator ----------
-// lib/screen.mjs and lib/android.mjs; Claude's side is lib/tools-computer.mjs. Two switches, both
+// ---------- this PC's screen: remote desktop, computer use, the Android emulator, the iOS Simulator ----------
+// lib/screen.mjs, lib/android.mjs and lib/ios-sim.mjs; Claude's side is lib/tools-computer.mjs. Two switches, both
 // off until someone turns them on. Turning one on from another device asks for the app password,
 // as changing the password does: a stolen device token must not be enough to watch and drive
 // this computer. Turning one off never asks.
 screen.configure({ dataDir: path.join(DATA_DIR, 'screen') });
-const screenStatus = (req) => ({ supported: screen.supported(), ...screen.getSettings(), needsPassword: access.passwordRequired() && !access.isLocal(req) && !access.isAppKey(bearer(req)), controlledBy: screen.controlledBy(), android: !!android.sdk(), cad: screen.CAD });
+const screenStatus = (req) => ({ supported: screen.supported(), ...screen.getSettings(), needsPassword: access.passwordRequired() && !access.isLocal(req) && !access.isAppKey(bearer(req)), controlledBy: screen.controlledBy(), android: !!android.sdk(), ios: iosSim.available(), cad: screen.CAD });
 app.get('/api/screen/status', (req, res) => res.json(screenStatus(req)));
 app.post('/api/screen/settings', (req, res) => {
   const want = { remoteDesktop: req.body?.remoteDesktop, computerUse: req.body?.computerUse };
@@ -377,6 +378,9 @@ app.post('/api/screen/settings', (req, res) => {
 });
 app.get('/api/android/status', async (_req, res) => { try { res.json(await android.status()); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/android/boot', async (req, res) => { try { res.json({ device: await android.boot(String(req.body?.avd || '')) }); } catch (e) { res.status(400).json({ error: e.message }); } });
+// Off a Mac this answers { available: false } at once and runs nothing: the pane leaves iOS out.
+app.get('/api/ios/status', async (_req, res) => { try { res.json(await iosSim.status()); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.post('/api/ios/boot', async (req, res) => { try { res.json({ device: await iosSim.boot({ udid: String(req.body?.udid || ''), name: String(req.body?.name || '') }) }); } catch (e) { res.status(400).json({ error: e.message }); } });
 
 // Who a given account ('local' = this computer's `claude login`, 'token' = the pasted
 // token) is, as reported by the CLI itself. Nothing secret leaves this function.
@@ -2301,9 +2305,10 @@ export function startServer({ host = HOST, port = PORT } = {}) {
           if ((!access.remoteAllowed() && !access.isLocal(req)) || !knownToken(q.get('token') || '')) return socket.destroy();
           return terminal.handleUpgrade(req, socket, head, { sessionId: q.get('session') || '', tabId: q.get('tab') || '' });
         }
-        if (/^\/api\/(screen|android)\/ws$/.test((req.url || '').split('?')[0])) {
+        if (/^\/api\/(screen|android|ios)\/ws$/.test((req.url || '').split('?')[0])) {
           const q = new URL(req.url, 'http://x').searchParams;
           if ((!access.remoteAllowed() && !access.isLocal(req)) || !knownToken(q.get('token') || '')) return socket.destroy();
+          if (req.url.startsWith('/api/ios/')) return iosSim.handleUpgrade(req, socket, head, { udid: q.get('udid') || '' });
           return req.url.startsWith('/api/screen/') ? screen.handleUpgrade(req, socket, head) : android.handleUpgrade(req, socket, head, { serial: q.get('serial') || '' });
         }
         const hit = parsePreviewUrl((req.url || '').split('?')[0]);

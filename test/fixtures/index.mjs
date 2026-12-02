@@ -214,6 +214,7 @@ export function makeLongSession(configDir, cwd, { id = 'eeeeeeee-1111-2222-3333-
 // what gives file checkpointing (and so rewind) something genuine to have tracked.
 // "[browse:<url>]" walks the Browser tools: preview_navigate, preview_screenshot, preview_click #btn.
 // "[computer:<x>,<y>]" is computer use: screenshot, then left_click at (x, y) of it; the last word quotes the click's result.
+// "[ios:<x>,<y>]" is the same with ios_simulator: attach "iPhone 16 Pro", screenshot, tap at (x, y) of it.
 // "[terminal]" opens a terminal tab (the app's own open_terminal_tab, which runs without asking).
 // "[summary]" runs two rounds of Bash (`ls`, then `sleep 5`) and answers Claude Code's own small
 // request for each round's one-line label (CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES, lib/runs.mjs); any
@@ -292,10 +293,11 @@ data: ${JSON.stringify(data)}
     const sumOn = si >= 0 && msgs.length - 1 - si === 2 * sumStep;
     const browseStep = browse ? msgs.slice(hi).filter((m) => m.role === 'assistant' && Array.isArray(m.content)).flatMap((m) => m.content).filter((b) => b.type === 'tool_use' && /preview_/.test(b.name)).length : -1;
     // [computer:<x>,<y>]: computer use - a screenshot, then a left_click at that point of it, then a word.
-    const ci = msgs.findLastIndex((m) => m.role === 'user' && /\[computer:\d+,\d+\]/.test(userText(m)));
-    const comp = ci >= 0 ? /\[computer:(\d+),(\d+)\]/.exec(userText(msgs[ci])) : null;
-    const COMPUTER = comp ? [['screenshot', {}], ['left_click', { coordinate: [Number(comp[1]), Number(comp[2])] }]] : [];
-    const compStep = comp ? msgs.slice(ci).filter((m) => m.role === 'assistant' && Array.isArray(m.content)).flatMap((m) => m.content).filter((b) => b.type === 'tool_use' && /__(screenshot|left_click)$/.test(b.name)).length : -1;
+    const ci = msgs.findLastIndex((m) => m.role === 'user' && /\[(computer|ios):\d+,\d+\]/.test(userText(m)));
+    const comp = ci >= 0 ? /\[(computer|ios):(\d+),(\d+)\]/.exec(userText(msgs[ci])) : null;
+    const at = comp ? [Number(comp[2]), Number(comp[3])] : null;
+    const COMPUTER = !comp ? [] : comp[1] === 'ios' ? [['ios_simulator', { action: 'attach', name: 'iPhone 16 Pro' }], ['ios_simulator', { action: 'screenshot' }], ['ios_simulator', { action: 'tap', coordinate: at }]] : [['screenshot', {}], ['left_click', { coordinate: at }]];
+    const compStep = comp ? msgs.slice(ci).filter((m) => m.role === 'assistant' && Array.isArray(m.content)).flatMap((m) => m.content).filter((b) => b.type === 'tool_use' && /__(screenshot|left_click|ios_simulator)$/.test(b.name)).length : -1;
     const words = comp ? (compStep >= COMPUTER.length ? `Clicked the button. ${toolText.replace(/\s+/g, ' ').slice(0, 200)}` : null) : sumOn ? (sumStep >= SUMMARY.length ? 'Both are done: the files are listed and the build finished.' : null) : browse ? (browseStep >= BROWSE.length ? 'Clicked the button.' : null) : artOn ? (artStep >= ARTIFACT.length ? 'Made the page.' : null) : afterTool ? (askedBefore ? `Noted: ${toolText.replace(/\s+/g, ' ').slice(0, 160)}` : wroteBefore ? 'Done writing it.' : 'Started it in the background.')
       : /\[background\]/.test(said) || asking || writeMatch || opensTerminal || toolTag ? null
       : /\[math\]/.test(said) ? 'The area under the curve is $\\int_0^1 x\\,dx = \\frac{1}{2}$ and the price is $5 or $10, not a range.\n\n$$E = mc^2$$'
